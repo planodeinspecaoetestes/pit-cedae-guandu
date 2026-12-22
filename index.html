@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle PIT — Guandu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --surface-2:#eef1f2; --border:#dbe1e3;
+  --text:#14201f; --text-muted:#56696a; --accent:#0f6e6b; --accent-ink:#0a4b49;
+  --good:#1f8a52; --good-bg:#e4f5ea; --bad:#c23b3b; --bad-bg:#fbe9e8;
+  --warn:#b9790a; --warn-bg:#fdf1dd; --na:#6b7577; --na-bg:#e8eaea;
+  --pending:#3a5a7a; --pending-bg:#e8eef4;
+  --shadow: 0 1px 2px rgba(20,32,31,.06), 0 4px 14px rgba(20,32,31,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10181a; --surface:#182324; --surface-2:#1e2a2b; --border:#2c3a3b;
+    --text:#e8eeee; --text-muted:#9fb0b0; --accent:#3ab6ad; --accent-ink:#8fe0d8;
+    --good:#53c27e; --good-bg:#15301f; --bad:#e8716a; --bad-bg:#3a1a19;
+    --warn:#e3ab4a; --warn-bg:#3a2c10; --na:#93a0a1; --na-bg:#232f30;
+    --pending:#7fa3c4; --pending-bg:#1b2a38;
+    color-scheme: dark;
+  }
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{margin:0; background:var(--bg); color:var(--text); font-family:"Public Sans",system-ui,sans-serif; font-size:15px; line-height:1.5;}
+h1,h2,h3{font-family:"Archivo",system-ui,sans-serif; margin:0; text-wrap:balance;}
+.tabular{font-variant-numeric:tabular-nums;}
+a{color:var(--accent-ink);}
+
+.topbar{padding:20px clamp(16px,4vw,40px); border-bottom:1px solid var(--border); background:var(--surface);}
+.topbar-inner{max-width:1240px; margin:0 auto; display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap;}
+.topbar h1{font-size:22px; font-weight:800; color:var(--accent-ink);}
+.topbar p{margin:4px 0 0; color:var(--text-muted); font-size:13.5px;}
+.who{font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:10px;}
+.who button{font:inherit; font-size:12.5px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); padding:6px 11px; border-radius:7px; cursor:pointer;}
+
+.summary{max-width:1240px; margin:20px auto 0; padding:0 clamp(16px,4vw,40px); display:grid; grid-template-columns:repeat(6,1fr); gap:10px;}
+@media (max-width:860px){.summary{grid-template-columns:repeat(3,1fr);}}
+@media (max-width:480px){.summary{grid-template-columns:repeat(2,1fr);}}
+.tile{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; box-shadow:var(--shadow);}
+.tile .n{font-family:"Archivo",system-ui,sans-serif; font-size:26px; font-weight:700;}
+.tile .l{font-size:12px; color:var(--text-muted); margin-top:2px;}
+.tile.good .n{color:var(--good);} .tile.bad .n{color:var(--bad);} .tile.warn .n{color:var(--warn);}
+.tile.na .n{color:var(--na);} .tile.pending .n{color:var(--pending);}
+
+.layout{max-width:1240px; margin:0 auto; padding:18px clamp(16px,4vw,40px) 60px; display:grid; grid-template-columns:380px 1fr; gap:18px; align-items:start;}
+@media (max-width:860px){.layout{grid-template-columns:1fr;}}
+
+.panel{background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); overflow:hidden;}
+.panel-head{padding:12px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:8px;}
+.panel-head h2{font-size:14px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.03em;}
+
+#equip-list{list-style:none; margin:0; padding:6px; max-height:72vh; overflow-y:auto;}
+.equip-item{display:block; width:100%; text-align:left; background:none; border:none; border-radius:9px; padding:10px 10px; cursor:pointer; color:var(--text); font:inherit;}
+.equip-item:hover{background:var(--surface-2);}
+.equip-item.active{background:var(--pending-bg); box-shadow:inset 0 0 0 1px var(--pending);}
+.equip-item .name{font-weight:600; font-size:13.5px; display:flex; justify-content:space-between; gap:6px;}
+.equip-item .vendor{font-size:12px; color:var(--text-muted); margin-top:1px;}
+.bar{display:flex; height:6px; border-radius:4px; overflow:hidden; margin-top:7px; background:var(--surface-2);}
+.bar > span{height:100%;}
+.seg-sim{background:var(--good);} .seg-nao{background:var(--bad);} .seg-parcial{background:var(--warn);}
+.seg-na{background:var(--na);} .seg-pending{background:var(--border);}
+.pend-badge{font-size:11px; font-weight:700; padding:1px 7px; border-radius:20px; white-space:nowrap;}
+.pend-badge.ok{background:var(--good-bg); color:var(--good);}
+.pend-badge.warn{background:var(--bad-bg); color:var(--bad);}
+.pend-badge.todo{background:var(--na-bg); color:var(--na);}
+
+.detail-head{padding:16px 18px; border-bottom:1px solid var(--border);}
+.detail-head h2{font-size:18px; font-weight:800; color:var(--text); text-transform:none; letter-spacing:0;}
+.detail-head .vendor{color:var(--text-muted); font-size:13px; margin-top:2px;}
+.detail-stats{display:flex; gap:14px; margin-top:10px; flex-wrap:wrap;}
+.stat{font-size:12.5px; color:var(--text-muted);}
+.stat b{color:var(--text); font-family:"Archivo",sans-serif;}
+
+.items{padding:8px 10px 14px;}
+.item-row{border:1px solid var(--border); border-radius:10px; padding:11px 13px; margin:8px 2px;}
+.item-row.sim{border-left:4px solid var(--good);}
+.item-row.nao{border-left:4px solid var(--bad);}
+.item-row.parcial{border-left:4px solid var(--warn);}
+.item-row.na{border-left:4px solid var(--na);}
+.item-row.pending{border-left:4px solid var(--border); opacity:.75;}
+.item-top{display:flex; justify-content:space-between; gap:10px; align-items:baseline;}
+.item-title{font-weight:600; font-size:13.5px;}
+.item-num{color:var(--text-muted); font-weight:500;}
+.status-chip{font-size:11px; font-weight:700; padding:2px 9px; border-radius:20px; white-space:nowrap;}
+.status-chip.sim{background:var(--good-bg); color:var(--good);}
+.status-chip.nao{background:var(--bad-bg); color:var(--bad);}
+.status-chip.parcial{background:var(--warn-bg); color:var(--warn);}
+.status-chip.na{background:var(--na-bg); color:var(--na);}
+.status-chip.pending{background:var(--surface-2); color:var(--text-muted);}
+.item-crit{font-size:12.5px; color:var(--text-muted); margin-top:4px;}
+.item-obs{font-size:13px; margin-top:7px; padding:8px 10px; background:var(--surface-2); border-radius:7px; line-height:1.45;}
+.item-meta{font-size:11.5px; color:var(--text-muted); margin-top:6px; display:flex; gap:14px; flex-wrap:wrap;}
+
+.cobranca-wrap{padding:14px 18px 18px; border-top:1px solid var(--border); background:var(--surface-2);}
+.cobranca-wrap h3{font-size:13px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px;}
+textarea{width:100%; min-height:180px; resize:vertical; font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:12.5px; line-height:1.5; padding:12px; border-radius:9px; border:1px solid var(--border); background:var(--surface); color:var(--text);}
+.cobranca-actions{display:flex; gap:10px; margin-top:10px; align-items:center;}
+button.copy-btn{font:inherit; font-weight:700; font-size:13px; border:none; background:var(--accent); color:#fff; padding:9px 16px; border-radius:8px; cursor:pointer;}
+button.copy-btn:hover{background:var(--accent-ink);}
+.copy-msg{font-size:12.5px; color:var(--good); font-weight:600; opacity:0; transition:opacity .2s;}
+.copy-msg.show{opacity:1;}
+.empty-cobranca{color:var(--text-muted); font-size:13px; padding:4px 0;}
+
+.filters{display:flex; gap:6px; padding:8px 12px 0;}
+.filter-btn{font:inherit; font-size:12px; font-weight:600; border:1px solid var(--border); background:var(--surface); color:var(--text-muted); padding:5px 10px; border-radius:20px; cursor:pointer;}
+.filter-btn.active{background:var(--accent); border-color:var(--accent); color:#fff;}
+
+/* login screen */
+#login-screen{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
+.login-card{background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); padding:32px 28px; max-width:360px; width:100%;}
+.login-card h1{font-size:19px; margin-bottom:6px;}
+.login-card p{color:var(--text-muted); font-size:13.5px; margin-bottom:18px;}
+.login-card input{width:100%; font:inherit; font-size:14px; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); margin-bottom:10px;}
+.login-card button{width:100%; font:inherit; font-weight:700; font-size:14px; border:none; background:var(--accent); color:#fff; padding:10px; border-radius:8px; cursor:pointer;}
+.login-card button:hover{background:var(--accent-ink);}
+.login-msg{font-size:13px; margin-top:12px;}
+.login-msg.err{color:var(--bad);}
+.login-msg.ok{color:var(--good);}
+.hidden{display:none !important;}
+
+::-webkit-scrollbar{width:9px;height:9px;}
+::-webkit-scrollbar-thumb{background:var(--border); border-radius:6px;}
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-card">
+    <h1>Controle PIT — Guandu</h1>
+    <p>Acesso restrito à equipe (e-mail @passarelli.com.br). Enviaremos um link de acesso para o seu e-mail.</p>
+    <input id="login-email" type="email" placeholder="seu.nome@passarelli.com.br" autocomplete="email">
+    <button id="login-btn">Enviar link de acesso</button>
+    <div class="login-msg" id="login-msg"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1>Controle PIT — CEDAE Guandu</h1>
+        <p>Painel interno de conferência de documentos de qualidade por equipamento e fornecedor</p>
+      </div>
+      <div class="who">
+        <span id="who-email"></span>
+        <button id="logout-btn">Sair</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="layout">
+    <div class="panel">
+      <div class="panel-head"><h2>Equipamentos</h2></div>
+      <div class="filters" id="filters"></div>
+      <ul id="equip-list"></ul>
+    </div>
+    <div class="panel" id="detail-panel"></div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://alvehvpfhiceqksuypge.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_tWFi4RTb-SxrWJccsAhjqg_zOqdGAQb";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let DATA = [];
+let GROUPS = [];
+let activeIdx = 0;
+let filterMode = "all";
+
+function escapeHtml(s){
+  if(s===null||s===undefined) return "";
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function statusClass(atende){
+  if(atende === "Sim") return "sim";
+  if(atende === "Não") return "nao";
+  if(atende === "Parcial") return "parcial";
+  if(atende === "N/A") return "na";
+  return "pending";
+}
+function statusLabel(atende){
+  if(atende === "Sim") return "Sim";
+  if(atende === "Não") return "Não";
+  if(atende === "Parcial") return "Parcial";
+  if(atende === "N/A") return "N/A";
+  return "Pendente";
+}
+function groupData(items){
+  const map = new Map();
+  for(const it of items){
+    const key = it.equipamento;
+    if(!map.has(key)) map.set(key, {equipamento: it.equipamento, fornecedor: it.fornecedor, items: []});
+    map.get(key).items.push(it);
+  }
+  return Array.from(map.values());
+}
+function counts(items){
+  const c = {sim:0, nao:0, parcial:0, na:0, pending:0};
+  for(const it of items) c[statusClass(it.atende)]++;
+  return c;
+}
+function renderSummary(){
+  const c = counts(DATA);
+  const tiles = [
+    {n: DATA.length, l:"itens no PIT", cls:""},
+    {n: c.sim, l:"Sim", cls:"good"},
+    {n: c.nao, l:"Não", cls:"bad"},
+    {n: c.parcial, l:"Parcial", cls:"warn"},
+    {n: c.na, l:"N/A", cls:"na"},
+    {n: c.pending, l:"Pendente (sem doc.)", cls:"pending"},
+  ];
+  document.getElementById("summary").innerHTML = tiles.map(t =>
+    `<div class="tile ${t.cls}"><div class="n tabular">${t.n}</div><div class="l">${escapeHtml(t.l)}</div></div>`
+  ).join("");
+}
+function renderFilters(){
+  const el = document.getElementById("filters");
+  const opts = [["all","Todos"],["pending","Com pendência"]];
+  el.innerHTML = opts.map(([k,label]) =>
+    `<button class="filter-btn ${filterMode===k?'active':''}" data-filter="${k}">${label}</button>`
+  ).join("");
+  el.querySelectorAll(".filter-btn").forEach(b=>{
+    b.addEventListener("click", ()=>{ filterMode = b.dataset.filter; activeIdx = 0; renderAll(); });
+  });
+}
+function groupHasPending(g){ return g.items.some(it => ["Não","Parcial"].includes(it.atende)); }
+function renderList(){
+  const list = document.getElementById("equip-list");
+  const visibleGroups = filterMode==="pending" ? GROUPS.filter(groupHasPending) : GROUPS;
+  if(activeIdx >= visibleGroups.length) activeIdx = 0;
+  list.innerHTML = visibleGroups.map((g, i) => {
+    const c = counts(g.items);
+    const total = g.items.length;
+    const pct = (n) => total ? (n/total*100) : 0;
+    const pendCount = g.items.filter(it => ["Não","Parcial"].includes(it.atende)).length;
+    const notStarted = c.pending === total;
+    let badge;
+    if(notStarted) badge = `<span class="pend-badge todo">sem doc.</span>`;
+    else if(pendCount>0) badge = `<span class="pend-badge warn">${pendCount} pend.</span>`;
+    else badge = `<span class="pend-badge ok">ok</span>`;
+    return `<li>
+      <button class="equip-item ${i===activeIdx?'active':''}" data-idx="${i}">
+        <div class="name"><span>${escapeHtml(g.equipamento)}</span>${badge}</div>
+        <div class="vendor">${escapeHtml(g.fornecedor || "—")} · ${total} itens</div>
+        <div class="bar">
+          <span class="seg-sim" style="width:${pct(c.sim)}%"></span><span class="seg-nao" style="width:${pct(c.nao)}%"></span><span class="seg-parcial" style="width:${pct(c.parcial)}%"></span><span class="seg-na" style="width:${pct(c.na)}%"></span><span class="seg-pending" style="width:${pct(c.pending)}%"></span>
+        </div>
+      </button>
+    </li>`;
+  }).join("");
+  list.querySelectorAll(".equip-item").forEach(b=>{
+    b.addEventListener("click", ()=>{ activeIdx = Number(b.dataset.idx); renderAll(); });
+  });
+  return visibleGroups;
+}
+function buildCobranca(g){
+  const pend = g.items.filter(it => ["Não","Parcial"].includes(it.atende));
+  if(pend.length===0) return null;
+  const lines = [];
+  lines.push(`Assunto: Pendências de documentação — ${g.equipamento} (PIT CEDAE Guandu)`);
+  lines.push("");
+  lines.push(`Prezados ${g.fornecedor && g.fornecedor !== "-" ? g.fornecedor : "(fornecedor)"},`);
+  lines.push("");
+  lines.push(`Na conferência do Data Book / documentação de qualidade de "${g.equipamento}" em relação ao PIT, identificamos os seguintes pontos pendentes de complementação:`);
+  lines.push("");
+  pend.forEach((it, i) => {
+    lines.push(`${i+1}. [Item ${it.item} — ${it.atividade}] Status: ${it.atende}`);
+    if(it.criterio && it.criterio !== "_") lines.push(`   Critério exigido: ${it.criterio}`);
+    if(it.observacao) lines.push(`   Observação: ${it.observacao}`);
+    lines.push("");
+  });
+  lines.push("Solicitamos o envio da complementação/esclarecimento acima o quanto antes para seguirmos com a conferência.");
+  lines.push("");
+  lines.push("Atenciosamente,");
+  return lines.join("\n");
+}
+function renderDetail(g){
+  const panel = document.getElementById("detail-panel");
+  if(!g){
+    panel.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-muted);">Nenhum equipamento nesse filtro.</div>`;
+    return;
+  }
+  const c = counts(g.items);
+  const cobrancaText = buildCobranca(g);
+  const itemsHtml = g.items.map(it => {
+    const sc = statusClass(it.atende);
+    return `<div class="item-row ${sc}">
+      <div class="item-top">
+        <div class="item-title"><span class="item-num">#${it.item}</span> ${escapeHtml(it.atividade)}</div>
+        <span class="status-chip ${sc}">${escapeHtml(statusLabel(it.atende))}</span>
+      </div>
+      ${it.criterio && it.criterio !== "_" ? `<div class="item-crit"><strong>Critério:</strong> ${escapeHtml(it.criterio)}</div>` : ""}
+      ${it.observacao ? `<div class="item-obs">${escapeHtml(it.observacao)}</div>` : ""}
+      ${(it.evidencia || it.conferidoPor || it.dataConferencia) ? `<div class="item-meta">
+        ${it.evidencia ? `<span>📄 ${escapeHtml(it.evidencia)}</span>` : ""}
+        ${it.conferidoPor ? `<span>👤 ${escapeHtml(it.conferidoPor)}</span>` : ""}
+        ${it.dataConferencia ? `<span>🗓 ${escapeHtml(it.dataConferencia)}</span>` : ""}
+      </div>` : ""}
+    </div>`;
+  }).join("");
+  panel.innerHTML = `
+    <div class="detail-head">
+      <h2>${escapeHtml(g.equipamento)}</h2>
+      <div class="vendor">Fornecedor: ${escapeHtml(g.fornecedor || "—")}</div>
+      <div class="detail-stats">
+        <div class="stat"><b class="tabular">${g.items.length}</b> itens</div>
+        <div class="stat"><b class="tabular" style="color:var(--good)">${c.sim}</b> Sim</div>
+        <div class="stat"><b class="tabular" style="color:var(--bad)">${c.nao}</b> Não</div>
+        <div class="stat"><b class="tabular" style="color:var(--warn)">${c.parcial}</b> Parcial</div>
+        <div class="stat"><b class="tabular" style="color:var(--na)">${c.na}</b> N/A</div>
+        <div class="stat"><b class="tabular" style="color:var(--pending)">${c.pending}</b> Pendente</div>
+      </div>
+    </div>
+    <div class="items">${itemsHtml}</div>
+    <div class="cobranca-wrap">
+      <h3>Cobrança pronta para enviar</h3>
+      ${cobrancaText ? `
+        <textarea id="cobranca-text" readonly>${escapeHtml(cobrancaText)}</textarea>
+        <div class="cobranca-actions">
+          <button class="copy-btn" id="copy-btn">Copiar texto</button>
+          <span class="copy-msg" id="copy-msg">Copiado!</span>
+        </div>
+      ` : `<div class="empty-cobranca">Nada pendente (Não/Parcial) neste equipamento — sem cobrança a gerar.</div>`}
+    </div>
+  `;
+  const copyBtn = document.getElementById("copy-btn");
+  if(copyBtn){
+    copyBtn.addEventListener("click", async () => {
+      try{
+        await navigator.clipboard.writeText(cobrancaText);
+        const msg = document.getElementById("copy-msg");
+        msg.classList.add("show");
+        setTimeout(()=>msg.classList.remove("show"), 1800);
+      }catch(e){
+        const ta = document.getElementById("cobranca-text");
+        ta.removeAttribute("readonly");
+        ta.focus();
+        ta.select();
+      }
+    });
+  }
+}
+function renderAll(){
+  renderSummary();
+  renderFilters();
+  const visible = renderList();
+  renderDetail(visible[activeIdx] || null);
+}
+
+async function loadData(){
+  const { data, error } = await sb
+    .from("pit_items")
+    .select("item, atividade_verificacao, documento_norma_exigido, criterio_aceitacao, documento_entregue, atende, evidencia_local, conferido_por, data_conferencia, observacao_auditoria, equipamentos(nome, fornecedores(nome))")
+    .order("item");
+  if(error){
+    document.getElementById("detail-panel").innerHTML =
+      `<div style="padding:40px;color:var(--bad);">Não consegui carregar os dados do Supabase: ${escapeHtml(error.message||"")}</div>`;
+    return;
+  }
+  DATA = (data||[]).map(r => ({
+    equipamento: r.equipamentos ? r.equipamentos.nome : "—",
+    fornecedor: r.equipamentos && r.equipamentos.fornecedores ? r.equipamentos.fornecedores.nome : null,
+    item: r.item,
+    atividade: r.atividade_verificacao,
+    criterio: r.criterio_aceitacao,
+    documentoEntregue: r.documento_entregue,
+    atende: r.atende,
+    evidencia: r.evidencia_local,
+    conferidoPor: r.conferido_por,
+    dataConferencia: r.data_conferencia,
+    observacao: r.observacao_auditoria,
+  }));
+  GROUPS = groupData(DATA);
+  activeIdx = 0;
+  renderAll();
+}
+
+function showApp(session){
+  document.getElementById("login-screen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("who-email").textContent = session.user.email;
+  loadData();
+}
+function showLogin(){
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login-screen").classList.remove("hidden");
+}
+
+document.getElementById("login-btn").addEventListener("click", async () => {
+  const email = document.getElementById("login-email").value.trim();
+  const msg = document.getElementById("login-msg");
+  msg.className = "login-msg";
+  if(!email){ msg.textContent = "Digite seu e-mail."; msg.classList.add("err"); return; }
+  msg.textContent = "Enviando...";
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href } });
+  if(error){ msg.textContent = error.message; msg.classList.add("err"); }
+  else { msg.textContent = "Link enviado! Confira seu e-mail e clique para entrar."; msg.classList.add("ok"); }
+});
+document.getElementById("logout-btn").addEventListener("click", async () => {
+  await sb.auth.signOut();
+  showLogin();
+});
+
+sb.auth.getSession().then(({ data: { session } }) => {
+  if(session) showApp(session); else showLogin();
+});
+sb.auth.onAuthStateChange((_event, session) => {
+  if(session) showApp(session); else showLogin();
+});
+</script>
+</body>
+</html>
