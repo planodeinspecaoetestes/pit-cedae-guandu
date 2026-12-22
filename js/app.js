@@ -1,0 +1,331 @@
+// Painel de Controle PIT — CEDAE Guandu
+// Lê os dados direto do Supabase (tabelas: equipamentos, fornecedores, pit_items)
+// e autentica o usuário por link mágico de e-mail (@passarelli.com.br).
+
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let DATA = [];
+let GROUPS = [];
+let activeIdx = 0;
+let filterMode = "all"; // all | pending
+
+// ---------- helpers ----------
+
+function escapeHtml(s) {
+  if (s === null || s === undefined) return "";
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function statusClass(atende) {
+  if (atende === "Sim") return "sim";
+  if (atende === "Não") return "nao";
+  if (atende === "Parcial") return "parcial";
+  if (atende === "N/A") return "na";
+  return "pending"; // sem avaliação ainda
+}
+
+function statusLabel(atende) {
+  if (atende === "Sim") return "Sim";
+  if (atende === "Não") return "Não";
+  if (atende === "Parcial") return "Parcial";
+  if (atende === "N/A") return "N/A";
+  return "Pendente";
+}
+
+function groupData(items) {
+  const map = new Map();
+  for (const it of items) {
+    const key = it.equipamento;
+    if (!map.has(key)) map.set(key, { equipamento: it.equipamento, fornecedor: it.fornecedor, items: [] });
+    map.get(key).items.push(it);
+  }
+  return Array.from(map.values());
+}
+
+function counts(items) {
+  const c = { sim: 0, nao: 0, parcial: 0, na: 0, pending: 0 };
+  for (const it of items) c[statusClass(it.atende)]++;
+  return c;
+}
+
+function groupHasPending(g) {
+  return g.items.some((it) => ["Não", "Parcial"].includes(it.atende));
+}
+
+// ---------- render: resumo ----------
+
+function renderSummary() {
+  const c = counts(DATA);
+  const tiles = [
+    { n: DATA.length, l: "itens no PIT", cls: "" },
+    { n: c.sim, l: "Sim", cls: "good" },
+    { n: c.nao, l: "Não", cls: "bad" },
+    { n: c.parcial, l: "Parcial", cls: "warn" },
+    { n: c.na, l: "N/A", cls: "na" },
+    { n: c.pending, l: "Pendente (sem doc.)", cls: "pending" },
+  ];
+  document.getElementById("summary").innerHTML = tiles
+    .map((t) => `<div class="tile ${t.cls}"><div class="n tabular">${t.n}</div><div class="l">${escapeHtml(t.l)}</div></div>`)
+    .join("");
+}
+
+// ---------- render: filtros ----------
+
+function renderFilters() {
+  const el = document.getElementById("filters");
+  const opts = [
+    ["all", "Todos"],
+    ["pending", "Com pendência"],
+  ];
+  el.innerHTML = opts
+    .map(([k, label]) => `<button class="filter-btn ${filterMode === k ? "active" : ""}" data-filter="${k}">${label}</button>`)
+    .join("");
+  el.querySelectorAll(".filter-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      filterMode = b.dataset.filter;
+      activeIdx = 0;
+      renderAll();
+    });
+  });
+}
+
+// ---------- render: lista de equipamentos ----------
+
+function renderList() {
+  const list = document.getElementById("equip-list");
+  const visibleGroups = filterMode === "pending" ? GROUPS.filter(groupHasPending) : GROUPS;
+  if (activeIdx >= visibleGroups.length) activeIdx = 0;
+
+  list.innerHTML = visibleGroups
+    .map((g, i) => {
+      const c = counts(g.items);
+      const total = g.items.length;
+      const pct = (n) => (total ? (n / total) * 100 : 0);
+      const pendCount = g.items.filter((it) => ["Não", "Parcial"].includes(it.atende)).length;
+      const notStarted = c.pending === total;
+      let badge;
+      if (notStarted) badge = `<span class="pend-badge todo">sem doc.</span>`;
+      else if (pendCount > 0) badge = `<span class="pend-badge warn">${pendCount} pend.</span>`;
+      else badge = `<span class="pend-badge ok">ok</span>`;
+
+      return `<li>
+        <button class="equip-item ${i === activeIdx ? "active" : ""}" data-idx="${i}">
+          <div class="name"><span>${escapeHtml(g.equipamento)}</span>${badge}</div>
+          <div class="vendor">${escapeHtml(g.fornecedor || "—")} · ${total} itens</div>
+          <div class="bar">
+            <span class="seg-sim" style="width:${pct(c.sim)}%"></span><span class="seg-nao" style="width:${pct(c.nao)}%"></span><span class="seg-parcial" style="width:${pct(c.parcial)}%"></span><span class="seg-na" style="width:${pct(c.na)}%"></span><span class="seg-pending" style="width:${pct(c.pending)}%"></span>
+          </div>
+        </button>
+      </li>`;
+    })
+    .join("");
+
+  list.querySelectorAll(".equip-item").forEach((b) => {
+    b.addEventListener("click", () => {
+      activeIdx = Number(b.dataset.idx);
+      renderAll();
+    });
+  });
+
+  return visibleGroups;
+}
+
+// ---------- cobrança ----------
+
+function buildCobranca(g) {
+  const pend = g.items.filter((it) => ["Não", "Parcial"].includes(it.atende));
+  if (pend.length === 0) return null;
+  const lines = [];
+  lines.push(`Assunto: Pendências de documentação — ${g.equipamento} (PIT CEDAE Guandu)`);
+  lines.push("");
+  lines.push(`Prezados ${g.fornecedor && g.fornecedor !== "-" ? g.fornecedor : "(fornecedor)"},`);
+  lines.push("");
+  lines.push(`Na conferência do Data Book / documentação de qualidade de "${g.equipamento}" em relação ao PIT, identificamos os seguintes pontos pendentes de complementação:`);
+  lines.push("");
+  pend.forEach((it, i) => {
+    lines.push(`${i + 1}. [Item ${it.item} — ${it.atividade}] Status: ${it.atende}`);
+    if (it.criterio && it.criterio !== "_") lines.push(`   Critério exigido: ${it.criterio}`);
+    if (it.observacao) lines.push(`   Observação: ${it.observacao}`);
+    lines.push("");
+  });
+  lines.push("Solicitamos o envio da complementação/esclarecimento acima o quanto antes para seguirmos com a conferência.");
+  lines.push("");
+  lines.push("Atenciosamente,");
+  return lines.join("\n");
+}
+
+// ---------- render: detalhe do equipamento ----------
+
+function renderDetail(g) {
+  const panel = document.getElementById("detail-panel");
+  if (!g) {
+    panel.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-muted);">Nenhum equipamento nesse filtro.</div>`;
+    return;
+  }
+  const c = counts(g.items);
+  const cobrancaText = buildCobranca(g);
+
+  const itemsHtml = g.items
+    .map((it) => {
+      const sc = statusClass(it.atende);
+      return `<div class="item-row ${sc}">
+        <div class="item-top">
+          <div class="item-title"><span class="item-num">#${it.item}</span> ${escapeHtml(it.atividade)}</div>
+          <span class="status-chip ${sc}">${escapeHtml(statusLabel(it.atende))}</span>
+        </div>
+        ${it.criterio && it.criterio !== "_" ? `<div class="item-crit"><strong>Critério:</strong> ${escapeHtml(it.criterio)}</div>` : ""}
+        ${it.observacao ? `<div class="item-obs">${escapeHtml(it.observacao)}</div>` : ""}
+        ${
+          it.evidencia || it.conferidoPor || it.dataConferencia
+            ? `<div class="item-meta">
+          ${it.evidencia ? `<span>📄 ${escapeHtml(it.evidencia)}</span>` : ""}
+          ${it.conferidoPor ? `<span>👤 ${escapeHtml(it.conferidoPor)}</span>` : ""}
+          ${it.dataConferencia ? `<span>🗓 ${escapeHtml(it.dataConferencia)}</span>` : ""}
+        </div>`
+            : ""
+        }
+      </div>`;
+    })
+    .join("");
+
+  panel.innerHTML = `
+    <div class="detail-head">
+      <h2>${escapeHtml(g.equipamento)}</h2>
+      <div class="vendor">Fornecedor: ${escapeHtml(g.fornecedor || "—")}</div>
+      <div class="detail-stats">
+        <div class="stat"><b class="tabular">${g.items.length}</b> itens</div>
+        <div class="stat"><b class="tabular" style="color:var(--good)">${c.sim}</b> Sim</div>
+        <div class="stat"><b class="tabular" style="color:var(--bad)">${c.nao}</b> Não</div>
+        <div class="stat"><b class="tabular" style="color:var(--warn)">${c.parcial}</b> Parcial</div>
+        <div class="stat"><b class="tabular" style="color:var(--na)">${c.na}</b> N/A</div>
+        <div class="stat"><b class="tabular" style="color:var(--pending)">${c.pending}</b> Pendente</div>
+      </div>
+    </div>
+    <div class="items">${itemsHtml}</div>
+    <div class="cobranca-wrap">
+      <h3>Cobrança pronta para enviar</h3>
+      ${
+        cobrancaText
+          ? `<textarea id="cobranca-text" readonly>${escapeHtml(cobrancaText)}</textarea>
+        <div class="cobranca-actions">
+          <button class="copy-btn" id="copy-btn">Copiar texto</button>
+          <span class="copy-msg" id="copy-msg">Copiado!</span>
+        </div>`
+          : `<div class="empty-cobranca">Nada pendente (Não/Parcial) neste equipamento — sem cobrança a gerar.</div>`
+      }
+    </div>
+  `;
+
+  const copyBtn = document.getElementById("copy-btn");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(cobrancaText);
+        const msg = document.getElementById("copy-msg");
+        msg.classList.add("show");
+        setTimeout(() => msg.classList.remove("show"), 1800);
+      } catch (e) {
+        const ta = document.getElementById("cobranca-text");
+        ta.removeAttribute("readonly");
+        ta.focus();
+        ta.select();
+      }
+    });
+  }
+}
+
+function renderAll() {
+  renderSummary();
+  renderFilters();
+  const visible = renderList();
+  renderDetail(visible[activeIdx] || null);
+}
+
+// ---------- dados ----------
+
+async function loadData() {
+  const { data, error } = await sb
+    .from("pit_items")
+    .select(
+      "item, atividade_verificacao, documento_norma_exigido, criterio_aceitacao, documento_entregue, atende, evidencia_local, conferido_por, data_conferencia, observacao_auditoria, equipamentos(nome, fornecedores(nome))"
+    )
+    .order("item");
+
+  if (error) {
+    document.getElementById("detail-panel").innerHTML =
+      `<div style="padding:40px;color:var(--bad);">Não consegui carregar os dados do Supabase: ${escapeHtml(error.message || "")}</div>`;
+    return;
+  }
+
+  DATA = (data || []).map((r) => ({
+    equipamento: r.equipamentos ? r.equipamentos.nome : "—",
+    fornecedor: r.equipamentos && r.equipamentos.fornecedores ? r.equipamentos.fornecedores.nome : null,
+    item: r.item,
+    atividade: r.atividade_verificacao,
+    criterio: r.criterio_aceitacao,
+    documentoEntregue: r.documento_entregue,
+    atende: r.atende,
+    evidencia: r.evidencia_local,
+    conferidoPor: r.conferido_por,
+    dataConferencia: r.data_conferencia,
+    observacao: r.observacao_auditoria,
+  }));
+  GROUPS = groupData(DATA);
+  activeIdx = 0;
+  renderAll();
+}
+
+// ---------- autenticação ----------
+
+function showApp(session) {
+  document.getElementById("login-screen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("who-email").textContent = session.user.email;
+  loadData();
+}
+
+function showLogin() {
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login-screen").classList.remove("hidden");
+}
+
+document.getElementById("login-btn").addEventListener("click", async () => {
+  const email = document.getElementById("login-email").value.trim();
+  const msg = document.getElementById("login-msg");
+  msg.className = "login-msg";
+  if (!email) {
+    msg.textContent = "Digite seu e-mail.";
+    msg.classList.add("err");
+    return;
+  }
+  msg.textContent = "Enviando...";
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href } });
+  if (error) {
+    msg.textContent = error.message;
+    msg.classList.add("err");
+  } else {
+    msg.textContent = "Link enviado! Confira seu e-mail e clique para entrar.";
+    msg.classList.add("ok");
+  }
+});
+
+document.getElementById("logout-btn").addEventListener("click", async () => {
+  await sb.auth.signOut();
+  showLogin();
+});
+
+sb.auth.getSession().then(({ data: { session } }) => {
+  if (session) showApp(session);
+  else showLogin();
+});
+sb.auth.onAuthStateChange((_event, session) => {
+  if (session) showApp(session);
+  else showLogin();
+});
