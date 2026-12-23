@@ -10,6 +10,8 @@ let DATA = [];
 let GROUPS = [];
 let activeIdx = 0;
 let filterMode = "all"; // all | pending
+let CURRENT_EMAIL = "";
+let editingItemId = null;
 
 // ---------- helpers ----------
 
@@ -177,7 +179,8 @@ function renderDetail(g) {
   const itemsHtml = g.items
     .map((it) => {
       const sc = statusClass(it.atende);
-      return `<div class="item-row ${sc}">
+      const isEditing = editingItemId === it.id;
+      return `<div class="item-row ${sc}" data-item-id="${it.id}">
         <div class="item-top">
           <div class="item-title"><span class="item-num">#${it.item}</span> ${escapeHtml(it.atividade)}</div>
           <span class="status-chip ${sc}">${escapeHtml(statusLabel(it.atende))}</span>
@@ -192,6 +195,35 @@ function renderDetail(g) {
           ${it.dataConferencia ? `<span>🗓 ${escapeHtml(it.dataConferencia)}</span>` : ""}
         </div>`
             : ""
+        }
+        ${
+          isEditing
+            ? `<div class="edit-box">
+            <label>Status
+              <select class="edit-atende">
+                <option value="" ${!it.atende ? "selected" : ""}>Pendente (sem avaliação)</option>
+                <option value="Sim" ${it.atende === "Sim" ? "selected" : ""}>Sim</option>
+                <option value="Não" ${it.atende === "Não" ? "selected" : ""}>Não</option>
+                <option value="Parcial" ${it.atende === "Parcial" ? "selected" : ""}>Parcial</option>
+                <option value="N/A" ${it.atende === "N/A" ? "selected" : ""}>N/A</option>
+              </select>
+            </label>
+            <label>Documento entregue
+              <input class="edit-documento" type="text" value="${escapeHtml(it.documentoEntregue || "")}">
+            </label>
+            <label>Observação da auditoria
+              <textarea class="edit-observacao" rows="3">${escapeHtml(it.observacao || "")}</textarea>
+            </label>
+            <label>Evidência / local do arquivo
+              <input class="edit-evidencia" type="text" value="${escapeHtml(it.evidencia || "")}" placeholder="ex: pasta compartilhada, nome do PDF...">
+            </label>
+            <div class="edit-actions">
+              <button class="save-btn" data-id="${it.id}">Salvar</button>
+              <button class="cancel-btn" data-id="${it.id}">Cancelar</button>
+              <span class="save-msg" id="save-msg-${it.id}"></span>
+            </div>
+          </div>`
+            : `<button class="edit-toggle-btn" data-id="${it.id}">✎ Marcar / atualizar</button>`
         }
       </div>`;
     })
@@ -241,6 +273,52 @@ function renderDetail(g) {
       }
     });
   }
+
+  panel.querySelectorAll(".edit-toggle-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      editingItemId = b.dataset.id;
+      renderDetail(g);
+    });
+  });
+  panel.querySelectorAll(".cancel-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      editingItemId = null;
+      renderDetail(g);
+    });
+  });
+  panel.querySelectorAll(".save-btn").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const id = b.dataset.id;
+      const row = panel.querySelector(`.item-row[data-item-id="${id}"]`);
+      const atende = row.querySelector(".edit-atende").value || null;
+      const documento_entregue = row.querySelector(".edit-documento").value.trim() || null;
+      const observacao_auditoria = row.querySelector(".edit-observacao").value.trim() || null;
+      const evidencia_local = row.querySelector(".edit-evidencia").value.trim() || null;
+      const msg = document.getElementById(`save-msg-${id}`);
+      msg.textContent = "Salvando...";
+      msg.className = "save-msg";
+
+      const { error } = await sb
+        .from("pit_items")
+        .update({
+          atende,
+          documento_entregue,
+          observacao_auditoria,
+          evidencia_local,
+          conferido_por: CURRENT_EMAIL,
+          data_conferencia: new Date().toISOString().slice(0, 10),
+        })
+        .eq("id", id);
+
+      if (error) {
+        msg.textContent = "Erro ao salvar: " + error.message;
+        msg.classList.add("err");
+        return;
+      }
+      editingItemId = null;
+      await loadData();
+    });
+  });
 }
 
 function renderAll() {
@@ -252,11 +330,11 @@ function renderAll() {
 
 // ---------- dados ----------
 
-async function loadData() {
+async function loadData(resetActive) {
   const { data, error } = await sb
     .from("pit_items")
     .select(
-      "item, atividade_verificacao, documento_norma_exigido, criterio_aceitacao, documento_entregue, atende, evidencia_local, conferido_por, data_conferencia, observacao_auditoria, equipamentos(nome, fornecedores(nome))"
+      "id, item, atividade_verificacao, documento_norma_exigido, criterio_aceitacao, documento_entregue, atende, evidencia_local, conferido_por, data_conferencia, observacao_auditoria, equipamentos(nome, fornecedores(nome))"
     )
     .order("item");
 
@@ -266,7 +344,10 @@ async function loadData() {
     return;
   }
 
+  const activeEquip = GROUPS[activeIdx] ? GROUPS[activeIdx].equipamento : null;
+
   DATA = (data || []).map((r) => ({
+    id: r.id,
     equipamento: r.equipamentos ? r.equipamentos.nome : "—",
     fornecedor: r.equipamentos && r.equipamentos.fornecedores ? r.equipamentos.fornecedores.nome : null,
     item: r.item,
@@ -280,7 +361,13 @@ async function loadData() {
     observacao: r.observacao_auditoria,
   }));
   GROUPS = groupData(DATA);
-  activeIdx = 0;
+
+  if (resetActive || activeEquip === null) {
+    activeIdx = 0;
+  } else {
+    const found = GROUPS.findIndex((g) => g.equipamento === activeEquip);
+    activeIdx = found >= 0 ? found : 0;
+  }
   renderAll();
 }
 
@@ -290,7 +377,8 @@ function showApp(session) {
   document.getElementById("login-screen").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
   document.getElementById("who-email").textContent = session.user.email;
-  loadData();
+  CURRENT_EMAIL = session.user.email;
+  loadData(true);
 }
 
 function showLogin() {
