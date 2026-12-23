@@ -27,7 +27,7 @@ a{color:var(--accent-ink);}
 .topbar-inner{max-width:1240px; margin:0 auto; display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap;}
 .topbar h1{font-size:22px; font-weight:800; color:var(--accent-ink);}
 .topbar p{margin:4px 0 0; color:var(--text-muted); font-size:13.5px;}
-.who{font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:10px;}
+.who{font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:10px; flex-wrap:wrap; row-gap:8px;}
 .who button{font:inherit; font-size:12.5px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); padding:6px 11px; border-radius:7px; cursor:pointer;}
 .sheet-link{font-size:13px; white-space:nowrap; text-decoration:none; border:1px solid var(--border); padding:7px 12px; border-radius:7px; color:var(--text); background:var(--surface-2); display:inline-flex; align-items:center; gap:6px;}
 .sheet-link:hover{border-color:var(--accent);}
@@ -52,6 +52,15 @@ a{color:var(--accent-ink);}
 
 .layout{max-width:1240px; margin:0 auto; padding:18px clamp(16px,4vw,40px) 60px; display:grid; grid-template-columns:380px 1fr; gap:18px; align-items:start;}
 @media (max-width:860px){.layout{grid-template-columns:1fr;}}
+
+@media (max-width:600px){
+  .topbar-inner{flex-direction:column; align-items:flex-start;}
+  .who{width:100%;}
+  #who-email{max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .sheet-link{font-size:12px; padding:6px 9px;}
+  .edit-box{gap:10px;}
+  .detail-stats{gap:8px 12px;}
+}
 
 .panel{background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); overflow:hidden;}
 .panel-head{padding:12px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:8px;}
@@ -157,6 +166,10 @@ button.copy-btn:hover{background:var(--accent-ink);}
 .login-msg{font-size:13px; margin-top:12px;}
 .login-msg.err{color:var(--bad);}
 .login-msg.ok{color:var(--good);}
+.login-links{display:flex; justify-content:space-between; gap:10px; margin-top:14px; flex-wrap:wrap;}
+.login-links a{font-size:12.5px; color:var(--accent); text-decoration:none;}
+.login-links a:hover{text-decoration:underline;}
+#new-password-screen{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:50;}
 .hidden{display:none !important;}
 
 ::-webkit-scrollbar{width:9px;height:9px;}

@@ -24,10 +24,25 @@
 <div id="login-screen">
   <div class="login-card">
     <h1>Controle PIT — Guandu</h1>
-    <p>Acesso restrito à equipe (@passarelli.com.br) e a fornecedores já cadastrados. Enviaremos um link de acesso para o seu e-mail.</p>
+    <p id="login-desc">Acesso restrito à equipe (@passarelli.com.br) e a fornecedores já cadastrados. Enviaremos um link de acesso para o seu e-mail.</p>
     <input id="login-email" type="email" placeholder="seu e-mail" autocomplete="email">
+    <input id="login-password" type="password" placeholder="sua senha" autocomplete="current-password" class="hidden">
     <button id="login-btn">Enviar link de acesso</button>
     <div class="login-msg" id="login-msg"></div>
+    <div class="login-links">
+      <a href="#" id="toggle-password-mode">Entrar com senha</a>
+      <a href="#" id="forgot-password-link" class="hidden">Esqueci / definir senha</a>
+    </div>
+  </div>
+</div>
+
+<div id="new-password-screen" class="hidden">
+  <div class="login-card">
+    <h1>Definir senha</h1>
+    <p>Escolha uma senha para entrar direto da próxima vez, sem precisar de link por e-mail.</p>
+    <input id="new-password" type="password" placeholder="nova senha (mín. 6 caracteres)" autocomplete="new-password">
+    <button id="save-password-btn">Salvar senha</button>
+    <div class="login-msg" id="new-password-msg"></div>
   </div>
 </div>
 

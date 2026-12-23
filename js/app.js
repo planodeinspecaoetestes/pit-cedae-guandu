@@ -570,6 +570,14 @@ function renderDetail(g) {
           conferido_por: CURRENT_EMAIL,
           data_conferencia: new Date().toISOString().slice(0, 10),
         };
+
+        const itObj = g.items.find((x) => x.id === id);
+        const temEvidencia = payload.documento_entregue || payload.evidencia_local || (itObj && itObj.evidenciaArquivoPath);
+        if (payload.atende === "Sim" && !temEvidencia) {
+          msg.textContent = "Pra marcar \"Sim\" preencha o documento entregue ou a evidência (não dá pra aprovar sem registrar o que foi conferido).";
+          msg.classList.add("err");
+          return;
+        }
       }
 
       const { error } = await sb.from("pit_items").update(payload).eq("id", id);
@@ -699,6 +707,7 @@ async function handleUpload(input, itemId) {
 
 async function showApp(session) {
   document.getElementById("login-screen").classList.add("hidden");
+  document.getElementById("new-password-screen").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
   CURRENT_EMAIL = session.user.email;
 
@@ -736,8 +745,47 @@ function subscribeRealtime() {
 
 function showLogin() {
   document.getElementById("app").classList.add("hidden");
+  document.getElementById("new-password-screen").classList.add("hidden");
   document.getElementById("login-screen").classList.remove("hidden");
 }
+
+let passwordMode = false;
+
+function setPasswordMode(on) {
+  passwordMode = on;
+  document.getElementById("login-password").classList.toggle("hidden", !on);
+  document.getElementById("forgot-password-link").classList.toggle("hidden", !on);
+  document.getElementById("login-btn").textContent = on ? "Entrar" : "Enviar link de acesso";
+  document.getElementById("toggle-password-mode").textContent = on ? "Entrar com link por e-mail" : "Entrar com senha";
+  document.getElementById("login-msg").textContent = "";
+  document.getElementById("login-msg").className = "login-msg";
+}
+
+document.getElementById("toggle-password-mode").addEventListener("click", (ev) => {
+  ev.preventDefault();
+  setPasswordMode(!passwordMode);
+});
+
+document.getElementById("forgot-password-link").addEventListener("click", async (ev) => {
+  ev.preventDefault();
+  const email = document.getElementById("login-email").value.trim();
+  const msg = document.getElementById("login-msg");
+  msg.className = "login-msg";
+  if (!email) {
+    msg.textContent = "Digite seu e-mail primeiro.";
+    msg.classList.add("err");
+    return;
+  }
+  msg.textContent = "Enviando...";
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href });
+  if (error) {
+    msg.textContent = error.message;
+    msg.classList.add("err");
+  } else {
+    msg.textContent = "E-mail enviado! Clique no link para definir sua senha.";
+    msg.classList.add("ok");
+  }
+});
 
 document.getElementById("login-btn").addEventListener("click", async () => {
   const email = document.getElementById("login-email").value.trim();
@@ -748,6 +796,23 @@ document.getElementById("login-btn").addEventListener("click", async () => {
     msg.classList.add("err");
     return;
   }
+
+  if (passwordMode) {
+    const password = document.getElementById("login-password").value;
+    if (!password) {
+      msg.textContent = "Digite sua senha.";
+      msg.classList.add("err");
+      return;
+    }
+    msg.textContent = "Entrando...";
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) {
+      msg.textContent = "E-mail ou senha incorretos.";
+      msg.classList.add("err");
+    }
+    return;
+  }
+
   msg.textContent = "Enviando...";
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href } });
   if (error) {
@@ -756,6 +821,33 @@ document.getElementById("login-btn").addEventListener("click", async () => {
   } else {
     msg.textContent = "Link enviado! Confira seu e-mail e clique para entrar.";
     msg.classList.add("ok");
+  }
+});
+
+document.getElementById("save-password-btn").addEventListener("click", async () => {
+  const password = document.getElementById("new-password").value;
+  const msg = document.getElementById("new-password-msg");
+  msg.className = "login-msg";
+  if (!password || password.length < 6) {
+    msg.textContent = "A senha precisa ter pelo menos 6 caracteres.";
+    msg.classList.add("err");
+    return;
+  }
+  msg.textContent = "Salvando...";
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) {
+    msg.textContent = error.message;
+    msg.classList.add("err");
+  } else {
+    msg.textContent = "Senha definida! Entrando...";
+    msg.classList.add("ok");
+    setTimeout(() => {
+      document.getElementById("new-password-screen").classList.add("hidden");
+      window.location.hash = "";
+      sb.auth.getSession().then(({ data: { session } }) => {
+        if (session) showApp(session);
+      });
+    }, 1200);
   }
 });
 
@@ -807,7 +899,13 @@ sb.auth.getSession().then(({ data: { session } }) => {
   if (session) showApp(session);
   else showLogin();
 });
-sb.auth.onAuthStateChange((_event, session) => {
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    document.getElementById("login-screen").classList.add("hidden");
+    document.getElementById("app").classList.add("hidden");
+    document.getElementById("new-password-screen").classList.remove("hidden");
+    return;
+  }
   if (session) showApp(session);
   else showLogin();
 });
