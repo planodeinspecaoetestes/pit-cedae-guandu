@@ -6,11 +6,10 @@ por equipamento e fornecedor, com geração de texto de cobrança para pendênci
 ## Estrutura
 
 ```
-index.html                        # estrutura da página
-css/styles.css                    # estilos
-js/config.js                      # configuração de conexão com o Supabase (chave pública/anon)
-js/app.js                         # lógica: autenticação, leitura/edição de dados e renderização
-planilha/PIT-CEDAE-Guandu.xlsx    # exportação em Excel (snapshot) dos dados
+index.html       # estrutura da página
+css/styles.css   # estilos
+js/config.js     # configuração de conexão com o Supabase (chave pública/anon)
+js/app.js        # lógica: autenticação, leitura/edição de dados, renderização e exportação para Excel
 ```
 
 ## Dados
@@ -20,10 +19,10 @@ Os dados ficam no Supabase (projeto `pit-cedae-guandu`), nas tabelas `fornecedor
 (`@passarelli.com.br`), validado tanto no front quanto por regras de segurança (RLS)
 no banco. Cada item do PIT pode ser atualizado direto pelo painel (botão "Marcar / atualizar").
 
-**Atenção:** este repositório é público, e o arquivo `planilha/PIT-CEDAE-Guandu.xlsx`
-contém dados sensíveis (e-mails de fornecedores e observações de não conformidade).
-Isso foi uma decisão explícita do responsável pelo projeto. O Supabase é a fonte de
-verdade; o .xlsx é apenas uma exportação pontual, não atualizada automaticamente.
+O botão **"Gerar planilha atualizada (.xlsx)"** monta o arquivo Excel na hora, no
+próprio navegador (biblioteca SheetJS), sempre com os dados que estão no Supabase
+naquele momento — nada fica salvo no repositório, então não há arquivo estático
+com dados sensíveis neste GitHub público.
 
 ## Publicação
 

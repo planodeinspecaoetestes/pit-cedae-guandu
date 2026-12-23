@@ -352,6 +352,7 @@ async function loadData(resetActive) {
     fornecedor: r.equipamentos && r.equipamentos.fornecedores ? r.equipamentos.fornecedores.nome : null,
     item: r.item,
     atividade: r.atividade_verificacao,
+    documentoNorma: r.documento_norma_exigido,
     criterio: r.criterio_aceitacao,
     documentoEntregue: r.documento_entregue,
     atende: r.atende,
@@ -405,6 +406,31 @@ document.getElementById("login-btn").addEventListener("click", async () => {
     msg.classList.add("ok");
   }
 });
+
+// ---------- exportar planilha (.xlsx) sempre atualizada ----------
+
+function exportXlsx() {
+  const headers = [
+    "Equipamento", "Fornecedor", "Item", "Atividade", "Documento/Norma Exigido",
+    "Critério de Aceitação", "Documento Entregue", "Atende", "Evidência",
+    "Conferido por", "Data", "Observação",
+  ];
+  const rows = DATA.map((it) => [
+    it.equipamento, it.fornecedor || "", it.item, it.atividade, it.documentoNorma || "",
+    it.criterio || "", it.documentoEntregue || "", it.atende || "Pendente", it.evidencia || "",
+    it.conferidoPor || "", it.dataConferencia || "", it.observacao || "",
+  ]);
+  const aoa = [headers, ...rows];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [26, 22, 6, 34, 20, 26, 20, 10, 20, 18, 12, 36].map((w) => ({ wch: w }));
+  ws["!autofilter"] = { ref: `A1:${XLSX.utils.encode_col(headers.length - 1)}${aoa.length}` };
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Conferência PIT");
+  const hoje = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `PIT-CEDAE-Guandu-${hoje}.xlsx`);
+}
+
+document.getElementById("export-xlsx-btn").addEventListener("click", exportXlsx);
 
 document.getElementById("logout-btn").addEventListener("click", async () => {
   await sb.auth.signOut();

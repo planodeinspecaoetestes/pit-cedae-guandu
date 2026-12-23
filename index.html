@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 
@@ -30,7 +31,7 @@
         <p>Painel interno de conferência de documentos de qualidade por equipamento e fornecedor</p>
       </div>
       <div class="who">
-        <a class="sheet-link" href="planilha/PIT-CEDAE-Guandu.xlsx" download>Baixar planilha (.xlsx) ⬇</a>
+        <button class="sheet-link" id="export-xlsx-btn">Gerar planilha atualizada (.xlsx) ⬇</button>
         <span id="who-email"></span>
         <button id="logout-btn">Sair</button>
       </div>
