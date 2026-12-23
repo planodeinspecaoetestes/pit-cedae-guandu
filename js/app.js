@@ -11,7 +11,12 @@ let GROUPS = [];
 let activeIdx = 0;
 let filterMode = "all"; // all | pending
 let CURRENT_EMAIL = "";
+let CURRENT_PAPEL = null; // admin | chefe | fornecedor
+let CURRENT_FORNECEDOR_ID = null;
+let CURRENT_FORNECEDOR_NOME = null;
 let editingItemId = null;
+
+const isFornecedor = () => CURRENT_PAPEL === "fornecedor";
 
 // ---------- helpers ----------
 
@@ -177,10 +182,67 @@ function renderDetail(g) {
   const c = counts(g.items);
   const cobrancaText = buildCobranca(g);
 
+  const fornecedorMode = isFornecedor();
+
   const itemsHtml = g.items
     .map((it) => {
       const sc = statusClass(it.atende);
       const isEditing = editingItemId === it.id;
+      const anexoLink = it.evidenciaArquivoPath
+        ? `<a href="#" class="ver-anexo-link" data-path="${escapeHtml(it.evidenciaArquivoPath)}">📎 Ver anexo enviado</a>`
+        : "";
+
+      if (fornecedorMode) {
+        // Fornecedor: não edita título/critério/status/observação da verificação — só
+        // confirma entrega, anexa arquivo e escreve sua própria justificativa.
+        return `<div class="item-row ${sc}" data-item-id="${it.id}">
+          <div class="item-top">
+            <div class="item-title"><span class="item-num">#${it.item}</span> ${escapeHtml(it.atividade)}</div>
+            <span class="status-chip ${sc}">${escapeHtml(statusLabel(it.atende))}</span>
+          </div>
+          ${it.criterio && it.criterio !== "_" ? `<div class="item-crit"><strong>Critério:</strong> ${escapeHtml(it.criterio)}</div>` : ""}
+          ${it.observacao ? `<div class="item-obs"><strong>Apontamento da verificação:</strong> ${escapeHtml(it.observacao)}</div>` : ""}
+          ${
+            it.obsFornecedor && !isEditing
+              ? `<div class="item-obs-fornecedor"><strong>Sua justificativa:</strong> ${escapeHtml(it.obsFornecedor)}</div>`
+              : ""
+          }
+          ${
+            it.evidencia || anexoLink || it.fornecedorAtualizadoEm
+              ? `<div class="item-meta">
+            ${it.evidencia ? `<span>🔗 ${escapeHtml(it.evidencia)}</span>` : ""}
+            ${anexoLink}
+            ${it.fornecedorAtualizadoEm ? `<span>🗓 atualizado em ${escapeHtml(it.fornecedorAtualizadoEm)}</span>` : ""}
+          </div>`
+              : ""
+          }
+          ${
+            isEditing
+              ? `<div class="edit-box">
+              <label>Documento entregue
+                <input class="edit-documento" type="text" value="${escapeHtml(it.documentoEntregue || "")}" placeholder="nome/descrição do documento enviado">
+              </label>
+              <label>Link do arquivo (Drive, WeTransfer, etc.) — opcional
+                <input class="edit-evidencia" type="text" value="${escapeHtml(it.evidencia || "")}" placeholder="cole aqui um link, se preferir">
+              </label>
+              <label>Anexar arquivo (PDF ou imagem, até 20MB)
+                <input class="edit-upload" type="file" accept=".pdf,image/png,image/jpeg,image/webp">
+              </label>
+              <span class="save-msg" id="upload-msg-${it.id}"></span>
+              <label>Sua justificativa / comentário para a engenharia avaliar
+                <textarea class="edit-obs-fornecedor" rows="3">${escapeHtml(it.obsFornecedor || "")}</textarea>
+              </label>
+              <div class="edit-actions">
+                <button class="save-btn" data-id="${it.id}">Salvar</button>
+                <button class="cancel-btn" data-id="${it.id}">Cancelar</button>
+                <span class="save-msg" id="save-msg-${it.id}"></span>
+              </div>
+            </div>`
+              : `<button class="edit-toggle-btn" data-id="${it.id}">📎 Anexar / responder</button>`
+          }
+        </div>`;
+      }
+
       return `<div class="item-row ${sc}" data-item-id="${it.id}">
         <div class="item-top">
           ${
@@ -199,9 +261,15 @@ function renderDetail(g) {
             : ""
         }
         ${
-          it.evidencia || it.conferidoPor || it.dataConferencia
+          !isEditing && it.obsFornecedor
+            ? `<div class="item-obs-fornecedor"><strong>💬 Fornecedor respondeu:</strong> ${escapeHtml(it.obsFornecedor)}</div>`
+            : ""
+        }
+        ${
+          it.evidencia || it.conferidoPor || it.dataConferencia || anexoLink
             ? `<div class="item-meta">
           ${it.evidencia ? `<span>📄 ${escapeHtml(it.evidencia)}</span>` : ""}
+          ${anexoLink}
           ${it.conferidoPor ? `<span>👤 ${escapeHtml(it.conferidoPor)}</span>` : ""}
           ${it.dataConferencia ? `<span>🗓 ${escapeHtml(it.dataConferencia)}</span>` : ""}
         </div>`
@@ -228,12 +296,13 @@ function renderDetail(g) {
             <label>Documento entregue
               <input class="edit-documento" type="text" value="${escapeHtml(it.documentoEntregue || "")}">
             </label>
-            <label>Observação da auditoria
+            <label>Observação da verificação
               <textarea class="edit-observacao" rows="3">${escapeHtml(it.observacao || "")}</textarea>
             </label>
             <label>Evidência / local do arquivo
               <input class="edit-evidencia" type="text" value="${escapeHtml(it.evidencia || "")}" placeholder="ex: pasta compartilhada, nome do PDF...">
             </label>
+            ${it.obsFornecedor ? `<div class="item-obs-fornecedor"><strong>💬 Fornecedor respondeu:</strong> ${escapeHtml(it.obsFornecedor)}</div>` : ""}
             <div class="edit-actions">
               <button class="save-btn" data-id="${it.id}">Salvar</button>
               <button class="cancel-btn" data-id="${it.id}">Cancelar</button>
@@ -267,7 +336,10 @@ function renderDetail(g) {
       <button class="print-btn no-print" id="print-btn">🖨 Imprimir / salvar em PDF</button>
     </div>
     <div class="items">${itemsHtml}</div>
-    <div class="cobranca-wrap no-print">
+    ${
+      fornecedorMode
+        ? ""
+        : `<div class="cobranca-wrap no-print">
       <h3>Cobrança pronta para enviar</h3>
       ${
         cobrancaText
@@ -278,7 +350,8 @@ function renderDetail(g) {
         </div>`
           : `<div class="empty-cobranca">Nada pendente (Não/Parcial) neste equipamento — sem cobrança a gerar.</div>`
       }
-    </div>
+    </div>`
+    }
   `;
 
   const printBtn = document.getElementById("print-btn");
@@ -310,6 +383,8 @@ function renderDetail(g) {
         ? ".edit-atividade"
         : b.classList.contains("item-crit")
         ? ".edit-criterio"
+        : fornecedorMode
+        ? ".edit-obs-fornecedor"
         : ".edit-observacao";
       renderDetail(g);
       const ta = panel.querySelector(focusField);
@@ -325,33 +400,54 @@ function renderDetail(g) {
       renderDetail(g);
     });
   });
+  panel.querySelectorAll(".ver-anexo-link").forEach((a) => {
+    a.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const path = a.dataset.path;
+      const { data, error } = await sb.storage.from("evidencias").createSignedUrl(path, 3600);
+      if (error) {
+        alert("Erro ao abrir anexo: " + error.message);
+        return;
+      }
+      window.open(data.signedUrl, "_blank");
+    });
+  });
+  panel.querySelectorAll(".edit-upload").forEach((input) => {
+    input.addEventListener("change", async () => {
+      const row = input.closest(".item-row");
+      const id = row.dataset.itemId;
+      await handleUpload(input, id);
+    });
+  });
   panel.querySelectorAll(".save-btn").forEach((b) => {
     b.addEventListener("click", async () => {
       const id = b.dataset.id;
       const row = panel.querySelector(`.item-row[data-item-id="${id}"]`);
-      const atende = row.querySelector(".edit-atende").value || null;
-      const documento_entregue = row.querySelector(".edit-documento").value.trim() || null;
-      const observacao_auditoria = row.querySelector(".edit-observacao").value.trim() || null;
-      const evidencia_local = row.querySelector(".edit-evidencia").value.trim() || null;
-      const atividade_verificacao = row.querySelector(".edit-atividade").value.trim() || null;
-      const criterio_aceitacao = row.querySelector(".edit-criterio").value.trim() || null;
       const msg = document.getElementById(`save-msg-${id}`);
       msg.textContent = "Salvando...";
       msg.className = "save-msg";
 
-      const { error } = await sb
-        .from("pit_items")
-        .update({
-          atende,
-          documento_entregue,
-          observacao_auditoria,
-          evidencia_local,
-          atividade_verificacao,
-          criterio_aceitacao,
+      let payload;
+      if (fornecedorMode) {
+        payload = {
+          documento_entregue: row.querySelector(".edit-documento").value.trim() || null,
+          evidencia_local: row.querySelector(".edit-evidencia").value.trim() || null,
+          observacao_fornecedor: row.querySelector(".edit-obs-fornecedor").value.trim() || null,
+        };
+      } else {
+        payload = {
+          atende: row.querySelector(".edit-atende").value || null,
+          documento_entregue: row.querySelector(".edit-documento").value.trim() || null,
+          observacao_auditoria: row.querySelector(".edit-observacao").value.trim() || null,
+          evidencia_local: row.querySelector(".edit-evidencia").value.trim() || null,
+          atividade_verificacao: row.querySelector(".edit-atividade").value.trim() || null,
+          criterio_aceitacao: row.querySelector(".edit-criterio").value.trim() || null,
           conferido_por: CURRENT_EMAIL,
           data_conferencia: new Date().toISOString().slice(0, 10),
-        })
-        .eq("id", id);
+        };
+      }
+
+      const { error } = await sb.from("pit_items").update(payload).eq("id", id);
 
       if (error) {
         msg.textContent = "Erro ao salvar: " + error.message;
@@ -377,7 +473,7 @@ async function loadData(resetActive) {
   const { data, error } = await sb
     .from("pit_items")
     .select(
-      "id, item, atividade_verificacao, documento_norma_exigido, criterio_aceitacao, documento_entregue, atende, evidencia_local, conferido_por, data_conferencia, observacao_auditoria, equipamentos(nome, fornecedores(nome))"
+      "id, item, atividade_verificacao, documento_norma_exigido, criterio_aceitacao, documento_entregue, atende, evidencia_local, evidencia_arquivo_path, conferido_por, data_conferencia, observacao_auditoria, observacao_fornecedor, fornecedor_atualizado_em, equipamentos(nome, fornecedores(nome))"
     )
     .order("item");
 
@@ -400,9 +496,12 @@ async function loadData(resetActive) {
     documentoEntregue: r.documento_entregue,
     atende: r.atende,
     evidencia: r.evidencia_local,
+    evidenciaArquivoPath: r.evidencia_arquivo_path,
     conferidoPor: r.conferido_por,
     dataConferencia: r.data_conferencia,
     observacao: r.observacao_auditoria,
+    obsFornecedor: r.observacao_fornecedor,
+    fornecedorAtualizadoEm: r.fornecedor_atualizado_em,
   }));
   GROUPS = groupData(DATA);
 
@@ -415,13 +514,80 @@ async function loadData(resetActive) {
   renderAll();
 }
 
+// ---------- anexos (fornecedor) ----------
+
+async function maybeCompressImage(file) {
+  if (!file.type.startsWith("image/") || file.size <= 2 * 1024 * 1024) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDim = 1800;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const w = Math.round(bitmap.width * scale);
+    const h = Math.round(bitmap.height * scale);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+    const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.82));
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file; // se a compressão falhar, tenta enviar o original mesmo assim
+  }
+}
+
+async function handleUpload(input, itemId) {
+  const file = input.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById(`upload-msg-${itemId}`);
+  statusEl.textContent = "Enviando...";
+  statusEl.className = "save-msg";
+  try {
+    const finalFile = await maybeCompressImage(file);
+    if (finalFile.size > 20 * 1024 * 1024) {
+      statusEl.textContent = "Arquivo muito grande (máx. 20MB). Tente compactar/reduzir antes de enviar.";
+      statusEl.classList.add("err");
+      return;
+    }
+    const safeName = file.name.replace(/[^\w.\-]+/g, "_");
+    const path = `${CURRENT_FORNECEDOR_ID}/${itemId}/${Date.now()}_${safeName}`;
+    const { error: upErr } = await sb.storage
+      .from("evidencias")
+      .upload(path, finalFile, { upsert: true, contentType: finalFile.type });
+    if (upErr) throw upErr;
+    const { error: updErr } = await sb.from("pit_items").update({ evidencia_arquivo_path: path }).eq("id", itemId);
+    if (updErr) throw updErr;
+    statusEl.textContent = "Anexo enviado!";
+    statusEl.classList.add("ok");
+    await loadData();
+  } catch (err) {
+    statusEl.textContent = "Erro ao enviar: " + (err.message || err);
+    statusEl.classList.add("err");
+  }
+}
+
 // ---------- autenticação ----------
 
-function showApp(session) {
+async function showApp(session) {
   document.getElementById("login-screen").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
-  document.getElementById("who-email").textContent = session.user.email;
   CURRENT_EMAIL = session.user.email;
+
+  const { data: perfil } = await sb
+    .from("perfis")
+    .select("papel, fornecedor_id, fornecedores(nome)")
+    .eq("id", session.user.id)
+    .maybeSingle();
+
+  CURRENT_PAPEL = perfil ? perfil.papel : null;
+  CURRENT_FORNECEDOR_ID = perfil ? perfil.fornecedor_id : null;
+  CURRENT_FORNECEDOR_NOME = perfil && perfil.fornecedores ? perfil.fornecedores.nome : null;
+  document.body.classList.toggle("is-fornecedor", isFornecedor());
+
+  document.getElementById("who-email").textContent = isFornecedor()
+    ? `${CURRENT_FORNECEDOR_NOME || "Fornecedor"} · ${session.user.email}`
+    : session.user.email;
+
   loadData(true);
 }
 
