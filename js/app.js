@@ -70,14 +70,17 @@ function groupHasPending(g) {
 }
 
 // ---------- render: resumo ----------
-// Os cartões sempre refletem o equipamento (e fornecedor) selecionado no momento,
-// e são clicáveis: clicar num cartão filtra os itens desse status na lista abaixo.
+// Em "Todos" os cartões mostram o total geral do PIT (como era antes).
+// Em "Com pendência" os cartões acompanham o equipamento (e fornecedor) selecionado.
+// Em ambos os casos os cartões são clicáveis: clicar num cartão filtra os itens
+// desse status na lista do equipamento aberto agora.
 
 function renderSummary(g) {
-  const c = g ? counts(g.items) : { sim: 0, nao: 0, parcial: 0, na: 0, pending: 0 };
-  const total = g ? g.items.length : 0;
+  const useGlobal = filterMode === "all";
+  const c = useGlobal ? counts(DATA) : g ? counts(g.items) : { sim: 0, nao: 0, parcial: 0, na: 0, pending: 0 };
+  const total = useGlobal ? DATA.length : g ? g.items.length : 0;
   const tiles = [
-    { n: total, l: "itens deste equip.", cls: "", filter: null },
+    { n: total, l: useGlobal ? "itens no PIT" : "itens deste equip.", cls: "", filter: null },
     { n: c.sim, l: "Sim", cls: "good", filter: "sim" },
     { n: c.nao, l: "Não", cls: "bad", filter: "nao" },
     { n: c.parcial, l: "Parcial", cls: "warn", filter: "parcial" },
@@ -88,7 +91,9 @@ function renderSummary(g) {
   el.innerHTML = `
     <div class="summary-context">
       ${
-        g
+        useGlobal
+          ? "Visão geral — todos os equipamentos"
+          : g
           ? `${escapeHtml(g.equipamento)}<span class="sep">·</span>${escapeHtml(g.fornecedor || "—")}`
           : "Selecione um equipamento"
       }
