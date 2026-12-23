@@ -87,6 +87,8 @@ a{color:var(--accent-ink);}
 .status-chip.na{background:var(--na-bg); color:var(--na);}
 .status-chip.pending{background:var(--surface-2); color:var(--text-muted);}
 .item-crit{font-size:12.5px; color:var(--text-muted); margin-top:4px;}
+.item-title.editable-text, .item-crit.editable-text{cursor:pointer; border-radius:6px; padding:2px 4px; margin:-2px -4px;}
+.item-title.editable-text:hover, .item-crit.editable-text:hover{background:var(--pending-bg); outline:1px dashed var(--accent);}
 .item-obs{font-size:13px; margin-top:7px; padding:8px 10px; background:var(--surface-2); border-radius:7px; line-height:1.45;}
 .item-obs.editable-text{cursor:pointer; border:1px dashed transparent;}
 .item-obs.editable-text:hover{border-color:var(--accent); background:var(--pending-bg);}

@@ -182,10 +182,14 @@ function renderDetail(g) {
       const isEditing = editingItemId === it.id;
       return `<div class="item-row ${sc}" data-item-id="${it.id}">
         <div class="item-top">
-          <div class="item-title"><span class="item-num">#${it.item}</span> ${escapeHtml(it.atividade)}</div>
+          ${
+            !isEditing
+              ? `<div class="item-title editable-text" data-edit-id="${it.id}" title="Clique para editar"><span class="item-num">#${it.item}</span> ${escapeHtml(it.atividade)}</div>`
+              : `<div class="item-title"><span class="item-num">#${it.item}</span> (editando abaixo)</div>`
+          }
           <span class="status-chip ${sc}">${escapeHtml(statusLabel(it.atende))}</span>
         </div>
-        ${it.criterio && it.criterio !== "_" ? `<div class="item-crit"><strong>Critério:</strong> ${escapeHtml(it.criterio)}</div>` : ""}
+        ${!isEditing && it.criterio && it.criterio !== "_" ? `<div class="item-crit editable-text" data-edit-id="${it.id}" title="Clique para editar"><strong>Critério:</strong> ${escapeHtml(it.criterio)}</div>` : ""}
         ${
           !isEditing
             ? it.observacao
@@ -205,6 +209,12 @@ function renderDetail(g) {
         ${
           isEditing
             ? `<div class="edit-box">
+            <label>Cabeçalho do item (atividade de verificação)
+              <input class="edit-atividade" type="text" value="${escapeHtml(it.atividade || "")}">
+            </label>
+            <label>Critério de aceitação
+              <input class="edit-criterio" type="text" value="${escapeHtml(it.criterio || "")}">
+            </label>
             <label>Status
               <select class="edit-atende">
                 <option value="" ${!it.atende ? "selected" : ""}>Pendente (sem avaliação)</option>
@@ -283,11 +293,16 @@ function renderDetail(g) {
   panel.querySelectorAll(".edit-toggle-btn, .editable-text").forEach((b) => {
     b.addEventListener("click", () => {
       editingItemId = b.dataset.id || b.dataset.editId;
+      const focusField = b.classList.contains("item-title")
+        ? ".edit-atividade"
+        : b.classList.contains("item-crit")
+        ? ".edit-criterio"
+        : ".edit-observacao";
       renderDetail(g);
-      const ta = panel.querySelector(".edit-observacao");
+      const ta = panel.querySelector(focusField);
       if (ta) {
         ta.focus();
-        ta.setSelectionRange(ta.value.length, ta.value.length);
+        if (ta.setSelectionRange) ta.setSelectionRange(ta.value.length, ta.value.length);
       }
     });
   });
@@ -305,6 +320,8 @@ function renderDetail(g) {
       const documento_entregue = row.querySelector(".edit-documento").value.trim() || null;
       const observacao_auditoria = row.querySelector(".edit-observacao").value.trim() || null;
       const evidencia_local = row.querySelector(".edit-evidencia").value.trim() || null;
+      const atividade_verificacao = row.querySelector(".edit-atividade").value.trim() || null;
+      const criterio_aceitacao = row.querySelector(".edit-criterio").value.trim() || null;
       const msg = document.getElementById(`save-msg-${id}`);
       msg.textContent = "Salvando...";
       msg.className = "save-msg";
@@ -316,6 +333,8 @@ function renderDetail(g) {
           documento_entregue,
           observacao_auditoria,
           evidencia_local,
+          atividade_verificacao,
+          criterio_aceitacao,
           conferido_por: CURRENT_EMAIL,
           data_conferencia: new Date().toISOString().slice(0, 10),
         })
