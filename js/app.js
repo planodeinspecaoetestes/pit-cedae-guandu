@@ -648,6 +648,20 @@ async function showApp(session) {
     : session.user.email;
 
   loadData(true);
+  subscribeRealtime();
+}
+
+// Atualiza sozinho quando qualquer pit_item muda no banco (ex: fornecedor
+// anexou/justificou algo em outra sessão), sem precisar dar F5.
+let realtimeChannel = null;
+function subscribeRealtime() {
+  if (realtimeChannel) return;
+  realtimeChannel = sb
+    .channel("pit_items_changes")
+    .on("postgres_changes", { event: "*", schema: "public", table: "pit_items" }, () => {
+      loadData();
+    })
+    .subscribe();
 }
 
 function showLogin() {
@@ -700,7 +714,21 @@ function exportXlsx() {
 
 document.getElementById("export-xlsx-btn").addEventListener("click", exportXlsx);
 
+document.getElementById("refresh-btn").addEventListener("click", async (ev) => {
+  const btn = ev.currentTarget;
+  btn.disabled = true;
+  const original = btn.textContent;
+  btn.textContent = "Atualizando...";
+  await loadData();
+  btn.textContent = original;
+  btn.disabled = false;
+});
+
 document.getElementById("logout-btn").addEventListener("click", async () => {
+  if (realtimeChannel) {
+    await sb.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+  }
   await sb.auth.signOut();
   showLogin();
 });
