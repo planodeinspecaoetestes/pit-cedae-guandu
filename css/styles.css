@@ -159,7 +159,12 @@ button.copy-btn:hover{background:var(--accent-ink);}
   .print-meta{font-size:11px; color:#444; margin-top:4px;}
   .detail-head{border-bottom:2px solid #000; padding:0 0 10px; margin-bottom:10px;}
   .detail-head h2{font-size:16px;}
-  .item-row{border:1px solid #ddd; break-inside:avoid; page-break-inside:avoid; margin:0 0 8px;}
+  .item-row{border:1px solid #ddd; border-left-width:4px; break-inside:avoid; page-break-inside:avoid; margin:0 0 8px;}
+  .item-row.sim{border-left-color:#1f8a52 !important;}
+  .item-row.nao{border-left-color:#c23b3b !important;}
+  .item-row.parcial{border-left-color:#b9790a !important;}
+  .item-row.na{border-left-color:#6b7577 !important;}
+  .item-row.pending{border-left-color:#ccc !important;}
   .item-obs{border:1px solid #ddd;}
   a{color:#000; text-decoration:underline;}
 }
