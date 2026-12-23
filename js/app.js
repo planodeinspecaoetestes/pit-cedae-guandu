@@ -246,7 +246,13 @@ function renderDetail(g) {
     })
     .join("");
 
+  const hoje = new Date().toLocaleDateString("pt-BR");
   panel.innerHTML = `
+    <div class="print-header">
+      <div class="print-title">Controle PIT — CEDAE Guandu</div>
+      <div class="print-sub">Plano de Inspeção e Teste · Relatório de conferência de documentação de qualidade</div>
+      <div class="print-meta">Emitido em ${hoje} · por ${escapeHtml(CURRENT_EMAIL || "")}</div>
+    </div>
     <div class="detail-head">
       <h2>${escapeHtml(g.equipamento)}</h2>
       <div class="vendor">Fornecedor: ${escapeHtml(g.fornecedor || "—")}</div>
@@ -258,9 +264,10 @@ function renderDetail(g) {
         <div class="stat"><b class="tabular" style="color:var(--na)">${c.na}</b> N/A</div>
         <div class="stat"><b class="tabular" style="color:var(--pending)">${c.pending}</b> Pendente</div>
       </div>
+      <button class="print-btn no-print" id="print-btn">🖨 Imprimir / salvar em PDF</button>
     </div>
     <div class="items">${itemsHtml}</div>
-    <div class="cobranca-wrap">
+    <div class="cobranca-wrap no-print">
       <h3>Cobrança pronta para enviar</h3>
       ${
         cobrancaText
@@ -273,6 +280,11 @@ function renderDetail(g) {
       }
     </div>
   `;
+
+  const printBtn = document.getElementById("print-btn");
+  if (printBtn) {
+    printBtn.addEventListener("click", () => window.print());
+  }
 
   const copyBtn = document.getElementById("copy-btn");
   if (copyBtn) {
