@@ -70,6 +70,56 @@ function groupHasPending(g) {
   return g.items.some((it) => ["Não", "Parcial"].includes(it.atende));
 }
 
+// ---------- indicador de pendências no título/favicon ----------
+// Conta itens "Não" ou "Parcial" (os que precisam de ação da engenharia).
+// Não mostra pra fornecedor, só pra admin/chefe.
+
+const BASE_TITLE = document.title;
+let faviconBaseImg = null;
+
+function countPendenciasGlobais() {
+  return DATA.reduce((n, it) => (["Não", "Parcial"].includes(it.atende) ? n + 1 : n), 0);
+}
+
+function drawBadgedFavicon(n) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 48;
+  canvas.height = 48;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(faviconBaseImg, 0, 0, 48, 48);
+  if (n > 0) {
+    ctx.beginPath();
+    ctx.arc(36, 12, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#d62828";
+    ctx.fill();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 16px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(n > 99 ? "99+" : String(n), 36, 13);
+  }
+  document.getElementById("favicon-link").href = canvas.toDataURL("image/png");
+}
+
+function updateTitleAndFavicon() {
+  if (isFornecedor()) {
+    document.title = BASE_TITLE;
+    return;
+  }
+  const n = countPendenciasGlobais();
+  document.title = n > 0 ? `(${n}) ${BASE_TITLE}` : BASE_TITLE;
+  if (!faviconBaseImg) {
+    faviconBaseImg = new Image();
+    faviconBaseImg.src = "icon-192.png";
+    faviconBaseImg.onload = () => drawBadgedFavicon(n);
+  } else {
+    drawBadgedFavicon(n);
+  }
+}
+
 // ---------- render: resumo ----------
 // Em "Todos" os cartões mostram o total geral do PIT (como era antes).
 // Em "Com pendência" os cartões acompanham o equipamento (e fornecedor) selecionado.
@@ -649,6 +699,7 @@ async function loadData(resetActive) {
     activeIdx = found >= 0 ? found : 0;
   }
   renderAll();
+  updateTitleAndFavicon();
 }
 
 // ---------- anexos (fornecedor) ----------
