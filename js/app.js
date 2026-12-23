@@ -17,6 +17,8 @@ let CURRENT_FORNECEDOR_NOME = null;
 let editingItemId = null;
 let replyingItemId = null; // resposta rápida (admin/chefe) à justificativa do fornecedor
 let itemStatusFilter = null; // null | "sim" | "nao" | "parcial" | "na" | "pending" — filtra os itens do equipamento ativo
+let historyOpenId = null; // id do item com o painel de histórico aberto
+let historyCache = {}; // id -> "loading" | array de linhas de pit_items_historico
 
 const isFornecedor = () => CURRENT_PAPEL === "fornecedor";
 
@@ -68,6 +70,41 @@ function counts(items) {
 
 function groupHasPending(g) {
   return g.items.some((it) => ["Não", "Parcial"].includes(it.atende));
+}
+
+// ---------- histórico de alterações por item ----------
+
+const HISTORICO_CAMPO_LABEL = {
+  atende: "Status",
+  documento_entregue: "Documento entregue",
+  evidencia_local: "Evidência (link)",
+  evidencia_arquivo_path: "Anexo",
+  observacao_auditoria: "Observação da verificação",
+  observacao_fornecedor: "Justificativa do fornecedor",
+  resposta_fornecedor: "Resposta da engenharia",
+  criterio_aceitacao: "Critério",
+  atividade_verificacao: "Atividade",
+};
+
+function renderHistoryPanel(id) {
+  const rows = historyCache[id];
+  if (rows === "loading" || rows === undefined) {
+    return `<div class="history-panel">Carregando histórico...</div>`;
+  }
+  if (!rows.length) {
+    return `<div class="history-panel"><em>Nenhuma alteração registrada ainda.</em></div>`;
+  }
+  const items = rows
+    .map((r) => {
+      const quando = r.alterado_em ? new Date(r.alterado_em).toLocaleString("pt-BR") : "";
+      const label = HISTORICO_CAMPO_LABEL[r.campo] || r.campo;
+      const de = r.valor_anterior || "(vazio)";
+      const para = r.valor_novo || "(vazio)";
+      return `<li><strong>${escapeHtml(label)}</strong> — ${escapeHtml(r.alterado_por_email || "?")} em ${escapeHtml(quando)}<br>
+        <span class="hist-old">${escapeHtml(de)}</span> → <span class="hist-new">${escapeHtml(para)}</span></li>`;
+    })
+    .join("");
+  return `<div class="history-panel"><ul>${items}</ul></div>`;
 }
 
 // ---------- indicador de pendências no título/favicon ----------
@@ -433,6 +470,8 @@ function renderDetail(g) {
           </div>`
             : `<button class="edit-toggle-btn" data-id="${it.id}">✎ Marcar / atualizar</button>`
         }
+        <button class="history-toggle-btn" data-id="${it.id}">🕘 Histórico</button>
+        ${historyOpenId === it.id ? renderHistoryPanel(it.id) : ""}
       </div>`;
     })
     .join("");
@@ -573,6 +612,30 @@ function renderDetail(g) {
       }
       replyingItemId = null;
       await loadData();
+    });
+  });
+  panel.querySelectorAll(".history-toggle-btn").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const id = b.dataset.id;
+      if (historyOpenId === id) {
+        historyOpenId = null;
+        renderDetail(g);
+        return;
+      }
+      historyOpenId = id;
+      if (historyCache[id] === undefined) {
+        historyCache[id] = "loading";
+        renderDetail(g);
+        const { data, error } = await sb
+          .from("pit_items_historico")
+          .select("campo, valor_anterior, valor_novo, alterado_por_email, alterado_em")
+          .eq("pit_item_id", id)
+          .order("alterado_em", { ascending: false });
+        historyCache[id] = error ? [] : data;
+        if (historyOpenId === id) renderDetail(g);
+      } else {
+        renderDetail(g);
+      }
     });
   });
   panel.querySelectorAll(".ver-anexo-link").forEach((a) => {

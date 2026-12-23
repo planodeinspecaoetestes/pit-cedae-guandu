@@ -117,6 +117,14 @@ a{color:var(--accent-ink);}
 
 .edit-toggle-btn{font:inherit; font-size:12px; font-weight:600; border:1px dashed var(--border); background:none; color:var(--accent-ink); padding:5px 10px; border-radius:7px; cursor:pointer; margin-top:9px;}
 .edit-toggle-btn:hover{border-color:var(--accent); background:var(--surface-2);}
+.history-toggle-btn{font:inherit; font-size:12px; font-weight:600; border:1px dashed var(--border); background:none; color:var(--text-muted); padding:5px 10px; border-radius:7px; cursor:pointer; margin-top:9px; margin-left:8px;}
+.history-toggle-btn:hover{border-color:var(--accent); color:var(--accent-ink); background:var(--surface-2);}
+.history-panel{margin-top:8px; padding:9px 12px; background:var(--surface-2); border:1px solid var(--border); border-radius:9px; font-size:12.5px;}
+.history-panel ul{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:9px;}
+.history-panel li{padding-bottom:8px; border-bottom:1px dashed var(--border);}
+.history-panel li:last-child{border-bottom:none; padding-bottom:0;}
+.hist-old{color:var(--bad); text-decoration:line-through; opacity:.8;}
+.hist-new{color:var(--good); font-weight:600;}
 .edit-box{margin-top:10px; padding:12px; border:1px solid var(--border); border-radius:9px; background:var(--surface-2); display:flex; flex-direction:column; gap:9px;}
 .edit-box label{display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--text-muted);}
 .edit-box select, .edit-box input, .edit-box textarea{font:inherit; font-size:13px; padding:7px 9px; border-radius:7px; border:1px solid var(--border); background:var(--surface); color:var(--text); resize:vertical;}
@@ -184,7 +192,7 @@ button.copy-btn:hover{background:var(--accent-ink);}
   *{-webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; color-adjust:exact !important;}
   :root{--bg:#fff; --surface:#fff; --surface-2:#f7f7f7; --border:#999; --text:#000; --text-muted:#333;}
   body{background:#fff; font-size:11.5px;}
-  .topbar, #filters, .panel > .panel-head, #equip-list, .no-print, .edit-toggle-btn, .edit-box{display:none !important;}
+  .topbar, #filters, .panel > .panel-head, #equip-list, .no-print, .edit-toggle-btn, .edit-box, .history-toggle-btn, .history-panel{display:none !important;}
   .layout{display:block; max-width:none; padding:0; margin:0;}
   .layout > .panel:first-child{display:none;}
   .panel{box-shadow:none; border:none; border-radius:0;}
