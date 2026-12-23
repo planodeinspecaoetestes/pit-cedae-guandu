@@ -15,6 +15,7 @@ let CURRENT_PAPEL = null; // admin | chefe | fornecedor
 let CURRENT_FORNECEDOR_ID = null;
 let CURRENT_FORNECEDOR_NOME = null;
 let editingItemId = null;
+let itemStatusFilter = null; // null | "sim" | "nao" | "parcial" | "na" | "pending" — filtra os itens do equipamento ativo
 
 const isFornecedor = () => CURRENT_PAPEL === "fornecedor";
 
@@ -69,20 +70,59 @@ function groupHasPending(g) {
 }
 
 // ---------- render: resumo ----------
+// Os cartões sempre refletem o equipamento (e fornecedor) selecionado no momento,
+// e são clicáveis: clicar num cartão filtra os itens desse status na lista abaixo.
 
-function renderSummary() {
-  const c = counts(DATA);
+function renderSummary(g) {
+  const c = g ? counts(g.items) : { sim: 0, nao: 0, parcial: 0, na: 0, pending: 0 };
+  const total = g ? g.items.length : 0;
   const tiles = [
-    { n: DATA.length, l: "itens no PIT", cls: "" },
-    { n: c.sim, l: "Sim", cls: "good" },
-    { n: c.nao, l: "Não", cls: "bad" },
-    { n: c.parcial, l: "Parcial", cls: "warn" },
-    { n: c.na, l: "N/A", cls: "na" },
-    { n: c.pending, l: "Pendente (sem doc.)", cls: "pending" },
+    { n: total, l: "itens deste equip.", cls: "", filter: null },
+    { n: c.sim, l: "Sim", cls: "good", filter: "sim" },
+    { n: c.nao, l: "Não", cls: "bad", filter: "nao" },
+    { n: c.parcial, l: "Parcial", cls: "warn", filter: "parcial" },
+    { n: c.na, l: "N/A", cls: "na", filter: "na" },
+    { n: c.pending, l: "Pendente (sem doc.)", cls: "pending", filter: "pending" },
   ];
-  document.getElementById("summary").innerHTML = tiles
-    .map((t) => `<div class="tile ${t.cls}"><div class="n tabular">${t.n}</div><div class="l">${escapeHtml(t.l)}</div></div>`)
-    .join("");
+  const el = document.getElementById("summary");
+  el.innerHTML = `
+    <div class="summary-context">
+      ${
+        g
+          ? `${escapeHtml(g.equipamento)}<span class="sep">·</span>${escapeHtml(g.fornecedor || "—")}`
+          : "Selecione um equipamento"
+      }
+      ${itemStatusFilter ? `<button class="summary-clear" id="summary-clear-btn">limpar filtro ✕</button>` : ""}
+    </div>
+    <div class="summary-tiles">
+      ${tiles
+        .map(
+          (t) =>
+            `<button class="tile clickable ${t.cls} ${itemStatusFilter === t.filter && t.filter ? "active" : ""}" data-filter="${t.filter || ""}">
+          <div class="n tabular">${t.n}</div><div class="l">${escapeHtml(t.l)}</div>
+        </button>`
+        )
+        .join("")}
+    </div>
+  `;
+
+  el.querySelectorAll(".tile[data-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const f = btn.dataset.filter || null;
+      itemStatusFilter = itemStatusFilter === f ? null : f;
+      renderSummary(g);
+      renderDetail(g);
+    });
+  });
+  const clearBtn = document.getElementById("summary-clear-btn");
+  if (clearBtn) {
+    clearBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      itemStatusFilter = null;
+      renderSummary(g);
+      renderDetail(g);
+    });
+  }
 }
 
 // ---------- render: filtros ----------
@@ -140,6 +180,7 @@ function renderList() {
   list.querySelectorAll(".equip-item").forEach((b) => {
     b.addEventListener("click", () => {
       activeIdx = Number(b.dataset.idx);
+      itemStatusFilter = null;
       renderAll();
     });
   });
@@ -183,8 +224,9 @@ function renderDetail(g) {
   const cobrancaText = buildCobranca(g);
 
   const fornecedorMode = isFornecedor();
+  const visibleItems = itemStatusFilter ? g.items.filter((it) => statusClass(it.atende) === itemStatusFilter) : g.items;
 
-  const itemsHtml = g.items
+  const itemsHtml = visibleItems
     .map((it) => {
       const sc = statusClass(it.atende);
       const isEditing = editingItemId === it.id;
@@ -335,7 +377,18 @@ function renderDetail(g) {
       </div>
       <button class="print-btn no-print" id="print-btn">🖨 Imprimir / salvar em PDF</button>
     </div>
-    <div class="items">${itemsHtml}</div>
+    ${
+      itemStatusFilter
+        ? `<div class="filter-banner no-print">Mostrando só "${escapeHtml(statusLabel(
+            itemStatusFilter === "sim" ? "Sim" : itemStatusFilter === "nao" ? "Não" : itemStatusFilter === "parcial" ? "Parcial" : itemStatusFilter === "na" ? "N/A" : ""
+          ))}" (${visibleItems.length} de ${g.items.length} itens)</div>`
+        : ""
+    }
+    <div class="items">${
+      visibleItems.length
+        ? itemsHtml
+        : `<div style="padding:24px;text-align:center;color:var(--text-muted);">Nenhum item com esse status neste equipamento.</div>`
+    }</div>
     ${
       fornecedorMode
         ? ""
@@ -461,10 +514,11 @@ function renderDetail(g) {
 }
 
 function renderAll() {
-  renderSummary();
   renderFilters();
   const visible = renderList();
-  renderDetail(visible[activeIdx] || null);
+  const g = visible[activeIdx] || null;
+  renderSummary(g);
+  renderDetail(g);
 }
 
 // ---------- dados ----------
