@@ -29,6 +29,8 @@ a{color:var(--accent-ink);}
 .topbar p{margin:4px 0 0; color:var(--text-muted); font-size:13.5px;}
 .who{font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:10px;}
 .who button{font:inherit; font-size:12.5px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); padding:6px 11px; border-radius:7px; cursor:pointer;}
+.sheet-link{font-size:13px; white-space:nowrap; text-decoration:none; border:1px solid var(--border); padding:7px 12px; border-radius:7px; color:var(--text); background:var(--surface-2); display:inline-flex; align-items:center; gap:6px;}
+.sheet-link:hover{border-color:var(--accent);}
 
 .summary{max-width:1240px; margin:20px auto 0; padding:0 clamp(16px,4vw,40px); display:grid; grid-template-columns:repeat(6,1fr); gap:10px;}
 @media (max-width:860px){.summary{grid-template-columns:repeat(3,1fr);}}

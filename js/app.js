@@ -46,7 +46,9 @@ function groupData(items) {
     if (!map.has(key)) map.set(key, { equipamento: it.equipamento, fornecedor: it.fornecedor, items: [] });
     map.get(key).items.push(it);
   }
-  return Array.from(map.values());
+  return Array.from(map.values()).sort((a, b) =>
+    a.equipamento.localeCompare(b.equipamento, "pt-BR", { sensitivity: "base" })
+  );
 }
 
 function counts(items) {
