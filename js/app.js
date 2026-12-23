@@ -15,6 +15,7 @@ let CURRENT_PAPEL = null; // admin | chefe | fornecedor
 let CURRENT_FORNECEDOR_ID = null;
 let CURRENT_FORNECEDOR_NOME = null;
 let editingItemId = null;
+let replyingItemId = null; // resposta rápida (admin/chefe) à justificativa do fornecedor
 let itemStatusFilter = null; // null | "sim" | "nao" | "parcial" | "na" | "pending" — filtra os itens do equipamento ativo
 
 const isFornecedor = () => CURRENT_PAPEL === "fornecedor";
@@ -255,6 +256,11 @@ function renderDetail(g) {
               : ""
           }
           ${
+            it.respostaFornecedor
+              ? `<div class="item-resposta"><strong>🗣 Resposta da engenharia:</strong> ${escapeHtml(it.respostaFornecedor)}</div>`
+              : ""
+          }
+          ${
             it.evidencia || anexoLink || it.fornecedorAtualizadoEm
               ? `<div class="item-meta">
             ${it.evidencia ? `<span>🔗 ${escapeHtml(it.evidencia)}</span>` : ""}
@@ -310,6 +316,25 @@ function renderDetail(g) {
         ${
           !isEditing && it.obsFornecedor
             ? `<div class="item-obs-fornecedor"><strong>💬 Fornecedor respondeu:</strong> ${escapeHtml(it.obsFornecedor)}</div>`
+            : ""
+        }
+        ${
+          it.obsFornecedor && !isEditing
+            ? replyingItemId === it.id
+              ? `<div class="reply-box">
+              <textarea class="reply-text" rows="2" placeholder="Responder ao fornecedor (ele verá isso)...">${escapeHtml(it.respostaFornecedor || "")}</textarea>
+              <div class="edit-actions">
+                <button class="reply-save-btn" data-id="${it.id}">Enviar resposta</button>
+                <button class="reply-cancel-btn" data-id="${it.id}">Cancelar</button>
+                <span class="save-msg" id="reply-msg-${it.id}"></span>
+              </div>
+            </div>`
+              : it.respostaFornecedor
+              ? `<div class="item-resposta">
+              <strong>🗣 Sua resposta:</strong> ${escapeHtml(it.respostaFornecedor)}
+              <button class="reply-edit-btn" data-id="${it.id}">✎ editar</button>
+            </div>`
+              : `<button class="reply-toggle-btn" data-id="${it.id}">🗣 Responder ao fornecedor</button>`
             : ""
         }
         ${
@@ -458,6 +483,48 @@ function renderDetail(g) {
       renderDetail(g);
     });
   });
+  panel.querySelectorAll(".reply-toggle-btn, .reply-edit-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      replyingItemId = b.dataset.id;
+      renderDetail(g);
+      const ta = panel.querySelector(".reply-text");
+      if (ta) {
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      }
+    });
+  });
+  panel.querySelectorAll(".reply-cancel-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      replyingItemId = null;
+      renderDetail(g);
+    });
+  });
+  panel.querySelectorAll(".reply-save-btn").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const id = b.dataset.id;
+      const row = panel.querySelector(`.item-row[data-item-id="${id}"]`);
+      const texto = row.querySelector(".reply-text").value.trim() || null;
+      const msg = document.getElementById(`reply-msg-${id}`);
+      msg.textContent = "Enviando...";
+      msg.className = "save-msg";
+      const { error } = await sb
+        .from("pit_items")
+        .update({
+          resposta_fornecedor: texto,
+          resposta_fornecedor_em: new Date().toISOString(),
+          resposta_fornecedor_por: CURRENT_EMAIL,
+        })
+        .eq("id", id);
+      if (error) {
+        msg.textContent = "Erro ao enviar: " + error.message;
+        msg.classList.add("err");
+        return;
+      }
+      replyingItemId = null;
+      await loadData();
+    });
+  });
   panel.querySelectorAll(".ver-anexo-link").forEach((a) => {
     a.addEventListener("click", async (ev) => {
       ev.preventDefault();
@@ -532,7 +599,7 @@ async function loadData(resetActive) {
   const { data, error } = await sb
     .from("pit_items")
     .select(
-      "id, item, atividade_verificacao, documento_norma_exigido, criterio_aceitacao, documento_entregue, atende, evidencia_local, evidencia_arquivo_path, conferido_por, data_conferencia, observacao_auditoria, observacao_fornecedor, fornecedor_atualizado_em, equipamentos(nome, fornecedores(nome))"
+      "id, item, atividade_verificacao, documento_norma_exigido, criterio_aceitacao, documento_entregue, atende, evidencia_local, evidencia_arquivo_path, conferido_por, data_conferencia, observacao_auditoria, observacao_fornecedor, fornecedor_atualizado_em, resposta_fornecedor, resposta_fornecedor_em, resposta_fornecedor_por, equipamentos(nome, fornecedores(nome))"
     )
     .order("item");
 
@@ -561,6 +628,9 @@ async function loadData(resetActive) {
     observacao: r.observacao_auditoria,
     obsFornecedor: r.observacao_fornecedor,
     fornecedorAtualizadoEm: r.fornecedor_atualizado_em,
+    respostaFornecedor: r.resposta_fornecedor,
+    respostaFornecedorEm: r.resposta_fornecedor_em,
+    respostaFornecedorPor: r.resposta_fornecedor_por,
   }));
   GROUPS = groupData(DATA);
 
