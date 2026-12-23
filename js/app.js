@@ -186,7 +186,13 @@ function renderDetail(g) {
           <span class="status-chip ${sc}">${escapeHtml(statusLabel(it.atende))}</span>
         </div>
         ${it.criterio && it.criterio !== "_" ? `<div class="item-crit"><strong>Critério:</strong> ${escapeHtml(it.criterio)}</div>` : ""}
-        ${it.observacao ? `<div class="item-obs">${escapeHtml(it.observacao)}</div>` : ""}
+        ${
+          !isEditing
+            ? it.observacao
+              ? `<div class="item-obs editable-text" data-edit-id="${it.id}" title="Clique para editar">${escapeHtml(it.observacao)}</div>`
+              : `<div class="item-obs item-obs-empty editable-text" data-edit-id="${it.id}" title="Clique para editar">Sem observação — clique para adicionar</div>`
+            : ""
+        }
         ${
           it.evidencia || it.conferidoPor || it.dataConferencia
             ? `<div class="item-meta">
@@ -274,10 +280,15 @@ function renderDetail(g) {
     });
   }
 
-  panel.querySelectorAll(".edit-toggle-btn").forEach((b) => {
+  panel.querySelectorAll(".edit-toggle-btn, .editable-text").forEach((b) => {
     b.addEventListener("click", () => {
-      editingItemId = b.dataset.id;
+      editingItemId = b.dataset.id || b.dataset.editId;
       renderDetail(g);
+      const ta = panel.querySelector(".edit-observacao");
+      if (ta) {
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      }
     });
   });
   panel.querySelectorAll(".cancel-btn").forEach((b) => {

@@ -88,6 +88,9 @@ a{color:var(--accent-ink);}
 .status-chip.pending{background:var(--surface-2); color:var(--text-muted);}
 .item-crit{font-size:12.5px; color:var(--text-muted); margin-top:4px;}
 .item-obs{font-size:13px; margin-top:7px; padding:8px 10px; background:var(--surface-2); border-radius:7px; line-height:1.45;}
+.item-obs.editable-text{cursor:pointer; border:1px dashed transparent;}
+.item-obs.editable-text:hover{border-color:var(--accent); background:var(--pending-bg);}
+.item-obs-empty{color:var(--text-muted); font-style:italic;}
 .item-meta{font-size:11.5px; color:var(--text-muted); margin-top:6px; display:flex; gap:14px; flex-wrap:wrap;}
 
 .edit-toggle-btn{font:inherit; font-size:12px; font-weight:600; border:1px dashed var(--border); background:none; color:var(--accent-ink); padding:5px 10px; border-radius:7px; cursor:pointer; margin-top:9px;}
