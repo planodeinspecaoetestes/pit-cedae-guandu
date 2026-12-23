@@ -57,7 +57,9 @@ a{color:var(--accent-ink);}
 .bar{display:flex; height:6px; border-radius:4px; overflow:hidden; margin-top:7px; background:var(--surface-2);}
 .bar > span{height:100%;}
 .seg-sim{background:var(--good);} .seg-nao{background:var(--bad);} .seg-parcial{background:var(--warn);}
-.seg-na{background:var(--na);} .seg-pending{background:var(--border);}
+.seg-na{background:var(--na);} .seg-pending{background:repeating-linear-gradient(45deg,#c7d0d1,#c7d0d1 4px,#b7c1c2 4px,#b7c1c2 8px);}
+:root[data-theme="dark"] .seg-pending{background:repeating-linear-gradient(45deg,#3a474a,#3a474a 4px,#2e3a3c 4px,#2e3a3c 8px);}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .seg-pending{background:repeating-linear-gradient(45deg,#3a474a,#3a474a 4px,#2e3a3c 4px,#2e3a3c 8px);}}
 .pend-badge{font-size:11px; font-weight:700; padding:1px 7px; border-radius:20px; white-space:nowrap;}
 .pend-badge.ok{background:var(--good-bg); color:var(--good);}
 .pend-badge.warn{background:var(--bad-bg); color:var(--bad);}

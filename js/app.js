@@ -117,6 +117,7 @@ function renderList() {
       let badge;
       if (notStarted) badge = `<span class="pend-badge todo">sem doc.</span>`;
       else if (pendCount > 0) badge = `<span class="pend-badge warn">${pendCount} pend.</span>`;
+      else if (c.pending > 0) badge = `<span class="pend-badge todo">${c.pending} sem aval.</span>`;
       else badge = `<span class="pend-badge ok">ok</span>`;
 
       return `<li>
